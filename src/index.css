@@ -1,0 +1,184 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-canvas: #F8F6F3;
+  --color-stone-card: #DDD8D1;
+  --color-stone-soft: #EFECE7;
+  --color-sand-sheet: #E6DFD6;
+  --color-ink: #1E1B18;
+  --color-ink-muted: #5F5A54;
+  --color-obsidian: #0A0C0E;
+  --color-velor-slate: #648E9B;
+  --color-sky-hero: #4381B8;
+  --font-serif-editorial: "Cormorant Garamond", "Amiri", Georgia, serif;
+  --font-sans-body: "Tajawal", "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-sans-latin: "DM Sans", "Tajawal", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  --velor-dur-fast: 175ms;
+  --velor-dur-base: 270ms;
+  --velor-dur-slow: 450ms;
+  --velor-frame-ms: 16.67ms;
+  --velor-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #F8F6F3;
+    color: #1E1B18;
+    font-family: var(--font-sans-body);
+    overflow-x: clip;
+  }
+
+  html.dark {
+    background-color: #0D0F12;
+    color: #F2EFEA;
+    color-scheme: dark;
+  }
+
+  html[lang="en"] {
+    font-family: var(--font-sans-latin);
+  }
+
+  body {
+    overflow-x: clip;
+    background-color: #F8F6F3;
+    color: #1E1B18;
+  }
+
+  html.dark body {
+    background-color: #0D0F12;
+    color: #F2EFEA;
+  }
+
+  button:not(:disabled),
+  a[href],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid #648E9B;
+    outline-offset: 2px;
+  }
+}
+
+.font-editorial {
+  font-family: "Cormorant Garamond", "Amiri", Georgia, serif;
+  text-wrap: balance;
+}
+
+.font-latin-serif {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+/* Crisp warm sand purchase sheet (zero backdrop-filter blur overhead) */
+.sand-glass-sheet {
+  background: linear-gradient(
+    180deg,
+    #EAE4DC 0%,
+    #F3EFEA 42%,
+    #F8F6F3 100%
+  );
+}
+
+.dark .sand-glass-sheet {
+  background: linear-gradient(
+    180deg,
+    #181B20 0%,
+    #13161A 45%,
+    #0E1114 100%
+  );
+}
+
+/* Sleek translucent glass buttons over live animated hero — no expensive per-frame backdrop-filter */
+.hero-glass-btn {
+  background: rgba(14, 18, 24, 0.44);
+  border: 1px solid rgba(255, 255, 255, 0.30);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.hero-glass-btn:hover {
+  background: rgba(14, 18, 24, 0.66);
+  border-color: rgba(255, 255, 255, 0.46);
+}
+
+.dark .hero-glass-btn {
+  background: rgba(12, 15, 20, 0.58);
+  border: 1px solid rgba(242, 239, 234, 0.24);
+}
+
+.dark .hero-glass-btn:hover {
+  background: rgba(12, 15, 20, 0.78);
+}
+
+/* Crisp frosted heart buttons on scrolling product cards — zero per-card blur cost */
+.card-glass-heart {
+  background: rgba(30, 27, 24, 0.30);
+  border: 1px solid rgba(255, 255, 255, 0.44);
+  box-shadow: 0 2px 8px -2px rgba(10, 12, 14, 0.22);
+}
+
+.card-glass-heart:hover {
+  background: rgba(30, 27, 24, 0.50);
+}
+
+.dark .card-glass-heart {
+  background: rgba(14, 17, 21, 0.56);
+  border: 1px solid rgba(242, 239, 234, 0.28);
+}
+
+.dark .card-glass-heart:hover {
+  background: rgba(14, 17, 21, 0.78);
+}
+
+/* GPU-composited hero headline entrance */
+@keyframes velorHeroFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.velor-hero-enter {
+  animation: velorHeroFadeUp var(--velor-dur-slow) var(--velor-ease) both;
+}
+
+/* Below-the-fold paint skipping & card isolation for silky 120–240Hz scrolling */
+.perf-section {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 760px;
+}
+
+.perf-footer {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 220px;
+}
+
+.perf-card {
+  contain: layout style;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .velor-hero-enter {
+    animation: none;
+  }
+}

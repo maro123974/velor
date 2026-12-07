@@ -1,0 +1,6 @@
+{
+  "name": "VELOR",
+  "description": "VELOR — Luxury online storefront for modern relaxed-fit pants crafted in Egypt.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
