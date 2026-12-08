@@ -38,7 +38,7 @@ export const ProductCard = memo(function ProductCard({
         <Heart
           className={`h-[18px] w-[18px] transition-colors duration-[var(--velor-dur-fast)] ${
             isFavorite
-              ? 'fill-white text-white'
+              ? 'fill-[#E11D48] text-[#E11D48]'
               : 'text-white'
           }`}
           strokeWidth={1.75}
@@ -79,7 +79,10 @@ export const ProductCard = memo(function ProductCard({
             </span>
             <span className="inline-flex items-center gap-0.5 shrink-0 tabular-nums text-[#534E48] dark:text-[#C9C3BA]">
               <Star className="h-3 w-3 fill-[#EAB308] text-[#EAB308]" aria-hidden="true" />
-              {product.rating.toFixed(1)}
+              <span>{product.rating.toFixed(1)}</span>
+              {product.reviewCount > 0 && (
+                <span className="opacity-65">({product.reviewCount})</span>
+              )}
             </span>
           </div>
 

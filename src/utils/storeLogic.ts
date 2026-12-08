@@ -39,7 +39,7 @@ export interface CartTotals {
 
 export type DrapePreference = 'tailored' | 'relaxed' | 'oversized';
 
-export type PaymentMethod = 'cod' | 'vodafone_cash' | 'instapay';
+export type PaymentMethod = 'cod' | 'vodafone_cash';
 
 export interface CheckoutFormData {
   fullName: string;
@@ -49,12 +49,10 @@ export interface CheckoutFormData {
   paymentMethod: PaymentMethod;
 }
 
-/** Ephemeral payment fields kept strictly in React memory — NEVER persisted to localStorage or Firestore. */
+/** Ephemeral payment fields kept strictly in React memory — NEVER persisted to localStorage or Supabase. */
 export interface EphemeralPaymentDetails {
   vodafonePhone?: string;
   vodafoneRef?: string;
-  instapayAccount?: string;
-  instapayRef?: string;
 }
 
 export type CheckoutErrors = Partial<
@@ -64,16 +62,25 @@ export type CheckoutErrors = Partial<
 export interface OrderRecord {
   orderNumber: string;
   createdAt: string;
+  status?: 'preparing' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
   items: CartItem[];
   totals: CartTotals;
   customer: CheckoutFormData;
-  /** Safe masked summary for local receipt display (e.g. "InstaPay · ka***@instapay"). */
+  /** Safe masked summary for local receipt display (e.g. "Vodafone Cash •••• 5678"). */
   paymentSummary?: string;
   promoCode: string | null;
 }
 
+export interface ProductReview {
+  id: string;
+  productId: string;
+  reviewerName: string;
+  stars: number;
+  comment?: string;
+  createdAt: string;
+}
+
 export const VELOR_VODAFONE_CASH_NUMBER = '+201022973345';
-export const VELOR_INSTAPAY_HANDLE = 'velor@instapay';
 export const VELOR_CONTACT_PHONE = '+201022973345';
 
 export const SHIPPING_FEE_EGP = 95;
@@ -148,6 +155,24 @@ export function filterAndSortProducts(
   }
 
   return list;
+}
+
+export function applyProductRatings(
+  products: Product[],
+  reviewsByProduct: Record<string, ProductReview[]>
+): Product[] {
+  return products.map((product) => {
+    const reviews = reviewsByProduct[product.id];
+    if (!reviews || reviews.length === 0) return product;
+    const sumStars = reviews.reduce((sum, r) => sum + Math.min(5, Math.max(1, Math.round(r.stars))), 0);
+    const baseWeight = product.reviewCount > 0 ? 2 : 0;
+    const avg = (product.rating * baseWeight + sumStars) / (baseWeight + reviews.length);
+    return {
+      ...product,
+      rating: Math.round(avg * 10) / 10,
+      reviewCount: product.reviewCount + reviews.length,
+    };
+  });
 }
 
 export function addToCart(
@@ -258,30 +283,10 @@ export function recommendSize(params: {
   return sizes[index];
 }
 
-function maskInstapayAccount(raw: string): string | undefined {
-  const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  if (trimmed.includes('@')) {
-    const [userPart, domainPart] = trimmed.split('@');
-    if (userPart && domainPart) {
-      const visible = userPart.slice(0, Math.min(2, userPart.length));
-      return `InstaPay · ${visible}***@${domainPart.toLowerCase()}`;
-    }
-  }
-  const digits = trimmed.replace(/[^\d]/g, '');
-  if (digits.length >= 4) {
-    return `InstaPay •••• ${digits.slice(-4)}`;
-  }
-  return undefined;
-}
-
 export function buildSafePaymentSummary(
   method: PaymentMethod,
   details?: EphemeralPaymentDetails
 ): string | undefined {
-  if (method === 'instapay') {
-    return maskInstapayAccount(details?.instapayAccount ?? '') ?? 'InstaPay';
-  }
   if (method === 'vodafone_cash') {
     const digits = (details?.vodafonePhone ?? '').replace(/[^\d]/g, '');
     if (digits.length >= 4) {
@@ -327,32 +332,6 @@ export function validateCheckoutForm(
       lang === 'ar'
         ? 'يرجى إدخال عنوان واضح يشمل الشارع ورقم المبنى.'
         : 'Please enter a complete street address (at least 8 characters).';
-  }
-
-  if (form.paymentMethod === 'instapay') {
-    const rawAccount = (paymentDetails?.instapayAccount ?? '').trim();
-    const isIpaHandle = /^[a-zA-Z0-9._-]{2,40}@[a-zA-Z0-9.-]{2,30}$/.test(rawAccount);
-    const rawDigits = rawAccount.replace(/[^\d]/g, '');
-    const normalizedMobile =
-      rawDigits.startsWith('20') && rawDigits.length === 12
-        ? `0${rawDigits.slice(2)}`
-        : rawDigits;
-    const isEgyptMobile = !rawAccount.includes('@') && /^01[0125]\d{8}$/.test(normalizedMobile);
-
-    if (!isIpaHandle && !isEgyptMobile) {
-      errors.instapayAccount =
-        lang === 'ar'
-          ? 'أدخل عنوان إنستا باي صحيح (مثل name@instapay) أو رقم موبايل مصري (11 رقماً).'
-          : 'Enter a valid InstaPay address (e.g. name@instapay) or 11-digit Egyptian mobile.';
-    }
-
-    const ref = (paymentDetails?.instapayRef ?? '').trim();
-    if (ref.length > 0 && (ref.length < 4 || ref.length > 24)) {
-      errors.instapayRef =
-        lang === 'ar'
-          ? 'الرقم المرجعي يجب أن يكون بين 4 و24 رمزاً.'
-          : 'Reference code must be 4–24 characters.';
-    }
   }
 
   if (form.paymentMethod === 'vodafone_cash') {

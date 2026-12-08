@@ -31,12 +31,8 @@ export const COPY: Record<
     authWelcomeSub: string;
     authCreateTitle: string;
     authCreateSub: string;
-    continueWithGoogle: string;
-    createWithGoogle: string;
     authBusy: string;
     authSyncNote: string;
-    authPopupClosed: string;
-    authPopupBlocked: string;
     authGenericError: string;
     authProfileTitle: string;
     authDisplayName: string;
@@ -51,10 +47,20 @@ export const COPY: Record<
     authPasswordLabel: string;
     authEmailSignInBtn: string;
     authEmailSignUpBtn: string;
-    authOrDivider: string;
+    authEmailRequired: string;
+    authPasswordMin: string;
     authCheckEmailConfirm: string;
     authInvalidCreds: string;
     authConfigMissing: string;
+    authOtpTitle: string;
+    authOtpSubtitle: (email: string) => string;
+    authOtpCodeLabel: string;
+    authOtpPlaceholder: string;
+    authOtpVerifyBtn: string;
+    authOtpResendBtn: string;
+    authOtpResentSuccess: string;
+    authOtpInvalid: string;
+    authBackLabel: string;
     adminLinkLabel: string;
     heroTitle: string;
     heroSubtitle: string;
@@ -84,6 +90,14 @@ export const COPY: Record<
     copiedLink: string;
     favoriteAdd: (name: string) => string;
     favoriteRemove: (name: string) => string;
+    rateProductTitle: string;
+    submitRatingBtn: string;
+    ratingSavedToast: string;
+    reviewerNamePlaceholder: string;
+    reviewCommentPlaceholder: string;
+    reviewsLabel: string;
+    noReviewsYet: string;
+    starLabel: (n: number) => string;
     craftTitle: string;
     craftLead: string;
     pillars: Array<{ index: string; title: string; detail: string; stat: string }>;
@@ -131,16 +145,8 @@ export const COPY: Record<
     paymentMethod: string;
     paymentCod: string;
     paymentCodSub: string;
-    paymentInstapay: string;
-    paymentInstapaySub: string;
     paymentVodafone: string;
     paymentVodafoneSub: string;
-    instapayTransferTitle: string;
-    instapayTransferHint: string;
-    instapayAccountLabel: string;
-    instapayAccountPlaceholder: string;
-    instapayRefLabel: string;
-    instapayRefPlaceholder: string;
     vodafoneTransferTitle: string;
     vodafoneTransferHint: string;
     vodafoneCopy: string;
@@ -154,8 +160,8 @@ export const COPY: Record<
     orderConfirmedTitle: string;
     orderNumberLabel: string;
     orderPreparing: string;
+    orderStatusLabels: Record<'preparing' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled', string>;
     orderDeliveryNote: string;
-    orderDeliveryNoteInstapay: string;
     orderDeliveryNoteVodafone: string;
     continueShopping: string;
     pastOrdersTitle: string;
@@ -198,16 +204,12 @@ export const COPY: Record<
     signUpBtn: 'إنشاء حساب',
     signOutBtn: 'تسجيل الخروج',
     authWelcomeBack: 'مرحباً بعودتك',
-    authWelcomeSub: 'سجّل دخولك لمزامنة قائمة المفضلة، المقاس المفضل، وسجل طلباتك في أي جهاز.',
+    authWelcomeSub: 'سجّل دخولك بالبريد الإلكتروني وكلمة المرور لمزامنة مفضلتك وسجل طلباتك.',
     authCreateTitle: 'انضم إلى VELOR',
-    authCreateSub: 'حدّد تفضيلاتك السريعة ثم أنشئ حسابك بنقرة واحدة عبر Google.',
-    continueWithGoogle: 'المتابعة باستخدام Google',
-    createWithGoogle: 'إنشاء حساب عبر Google',
-    authBusy: 'جاري الاتصال بحسابك...',
-    authSyncNote: 'يتم تسجيل الدخول بأمان عبر Supabase Auth وتُحفظ بياناتك بشكل خاص لك فقط.',
-    authPopupClosed: 'تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.',
-    authPopupBlocked: 'منع المتصفح فتح نافذة Google. يرجى السماح بالنوافذ المنبثقة والمحاولة مجدداً.',
-    authGenericError: 'تعذّر إتمام تسجيل الدخول حالياً. يرجى المحاولة مرة أخرى.',
+    authCreateSub: 'أنشئ حسابك بالبريد الإلكتروني وكلمة المرور، وسنرسل لك كود تأكيد لتفعيل الدخول تلقائياً.',
+    authBusy: 'جاري المعالجة...',
+    authSyncNote: 'يتم تسجيل الدخول بأمان عبر البريد الإلكتروني وكلمة المرور مع التحقق بالكود.',
+    authGenericError: 'تعذّر إتمام العملية حالياً. يرجى المحاولة مرة أخرى.',
     authProfileTitle: 'ملفك الشخصي',
     authDisplayName: 'الاسم الظاهر',
     authPreferredSize: 'المقاس المفضل',
@@ -219,12 +221,22 @@ export const COPY: Record<
     authSyncedTag: 'متصل بالسحابة',
     authEmailLabel: 'البريد الإلكتروني',
     authPasswordLabel: 'كلمة المرور',
-    authEmailSignInBtn: 'دخول بالبريد الإلكتروني',
-    authEmailSignUpBtn: 'إنشاء حساب بالبريد الإلكتروني',
-    authOrDivider: 'أو',
-    authCheckEmailConfirm: 'تم إنشاء الحساب! تحقق من بريدك الإلكتروني لتأكيد التسجيل ثم سجّل الدخول.',
+    authEmailSignInBtn: 'تسجيل الدخول',
+    authEmailSignUpBtn: 'إنشاء حساب وإرسال الكود',
+    authEmailRequired: 'يرجى إدخال بريد إلكتروني صحيح.',
+    authPasswordMin: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.',
+    authCheckEmailConfirm: 'تم إرسال كود التأكيد إلى بريدك الإلكتروني. أدخله بالأسفل لتسجيل الدخول تلقائياً.',
     authInvalidCreds: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
     authConfigMissing: 'يرجى إعداد مفاتيح Supabase (VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY) لتفعيل تسجيل الدخول.',
+    authOtpTitle: 'تأكيد البريد الإلكتروني',
+    authOtpSubtitle: (email) => `أدخل كود التحقق المرسل إلى ${email} لتأكيد حسابك وتسجيل الدخول تلقائياً.`,
+    authOtpCodeLabel: 'كود التحقق',
+    authOtpPlaceholder: 'أدخل الكود المكون من 6 أو 8 أرقام',
+    authOtpVerifyBtn: 'تأكيد الكود والدخول',
+    authOtpResendBtn: 'إعادة إرسال الكود',
+    authOtpResentSuccess: 'تم إعادة إرسال الكود إلى بريدك الإلكتروني.',
+    authOtpInvalid: 'كود التحقق غير صحيح أو منتهي الصلاحية. حاول مرة أخرى.',
+    authBackLabel: 'تعديل البيانات',
     adminLinkLabel: 'لوحة الإدارة',
     heroTitle: 'المجموعة',
     heroSubtitle: 'اكتشف بناطيل فاخرة بقصّات مريحة وتفاصيل نظيفة تدوم طويلاً',
@@ -254,6 +266,14 @@ export const COPY: Record<
     copiedLink: 'تم نسخ الرابط',
     favoriteAdd: (name) => `إضافة ${name} إلى المفضلة`,
     favoriteRemove: (name) => `إزالة ${name} من المفضلة`,
+    rateProductTitle: 'قيّم هذه القطعة',
+    submitRatingBtn: 'إرسال التقييم',
+    ratingSavedToast: 'شكراً لك! تم حفظ تقييمك وتحديث تقييم القطعة.',
+    reviewerNamePlaceholder: 'الاسم (اختياري)',
+    reviewCommentPlaceholder: 'شاركنا رأيك في الخامة والمقاس (اختياري)...',
+    reviewsLabel: 'آراء العملاء',
+    noReviewsYet: 'كن أول من يشارك تقييمه لهذه القطعة.',
+    starLabel: (n) => `${n} ${n === 1 ? 'نجمة' : 'نجوم'}`,
     craftTitle: 'مصمّم للحركة الهادئة',
     craftLead: 'نختار خيوط القطن المصري طويل التيلة بعناية لنقدّم بنطلوناً يجمع بين راحة اللبس اليومي وهيبة القصّة المفصّلة.',
     pillars: [
@@ -320,16 +340,8 @@ export const COPY: Record<
     paymentMethod: 'طريقة الدفع',
     paymentCod: 'الدفع عند الاستلام',
     paymentCodSub: 'مع إمكانية المعاينة قبل الدفع',
-    paymentInstapay: 'إنستا باي — InstaPay',
-    paymentInstapaySub: 'تحويل بنكي فوري بالجنيه المصري',
     paymentVodafone: 'فودافون كاش',
     paymentVodafoneSub: 'تحويل فوري على محفظة VELOR',
-    instapayTransferTitle: 'حوّل إجمالي الطلب إلى عنوان InstaPay الخاص بـ VELOR:',
-    instapayTransferHint: 'افتح تطبيق InstaPay وحوّل على العنوان أعلاه ثم أدخل حسابك أو رقمك بالأسفل.',
-    instapayAccountLabel: 'عنوان InstaPay أو رقم الموبايل المُحوِّل منه',
-    instapayAccountPlaceholder: 'karim@instapay أو 01012345678',
-    instapayRefLabel: 'رقم العملية المرجعي (اختياري)',
-    instapayRefPlaceholder: 'مثال: IPN4829104',
     vodafoneTransferTitle: 'حوّل إجمالي الطلب إلى رقم محفظة VELOR:',
     vodafoneTransferHint: 'اطلب #7*9* أو استخدم تطبيق Ana Vodafone ثم أدخل رقم محفظتك بالأسفل.',
     vodafoneCopy: 'نسخ',
@@ -343,8 +355,14 @@ export const COPY: Record<
     orderConfirmedTitle: 'تم تأكيد طلبك بنجاح',
     orderNumberLabel: 'رقم الطلب',
     orderPreparing: 'جاري تجهيز الشحنة',
+    orderStatusLabels: {
+      preparing: 'جاري تجهيز الشحنة',
+      confirmed: 'تم التأكيد',
+      shipped: 'تم الشحن',
+      delivered: 'تم التسليم',
+      cancelled: 'ملغي',
+    },
     orderDeliveryNote: 'سنتواصل معك هاتفياً لتأكيد موعد التسليم خلال 24 – 48 ساعة. الدفع متاح عند الاستلام مع إمكانية المعاينة.',
-    orderDeliveryNoteInstapay: 'تم تسجيل طلبك عبر InstaPay. سنراجع التحويل البنكي ونتواصل معك هاتفياً لتأكيد الشحن خلال 24 – 48 ساعة.',
     orderDeliveryNoteVodafone: 'تم تسجيل طلبك عبر فودافون كاش. سنراجع التحويل ونتواصل معك هاتفياً لتأكيد الشحن خلال 24 – 48 ساعة.',
     continueShopping: 'متابعة التسوق',
     pastOrdersTitle: 'طلباتك السابقة',
@@ -386,15 +404,11 @@ export const COPY: Record<
     signUpBtn: 'Sign Up',
     signOutBtn: 'Sign Out',
     authWelcomeBack: 'Welcome back',
-    authWelcomeSub: 'Sign in to sync your saved favorites, preferred fit, and order history across devices.',
+    authWelcomeSub: 'Sign in with your email and password to sync your favorites and orders.',
     authCreateTitle: 'Join VELOR',
-    authCreateSub: 'Set your quick preferences, then create your private member profile with Google.',
-    continueWithGoogle: 'Continue with Google',
-    createWithGoogle: 'Create Account with Google',
+    authCreateSub: 'Create your account with email and password. We will email you a verification code to sign you in automatically.',
     authBusy: 'Connecting your account...',
-    authSyncNote: 'Secured by Supabase Authentication. Your profile and orders stay private to you.',
-    authPopupClosed: 'The sign-in window was closed before completing.',
-    authPopupBlocked: 'Popup was blocked by your browser. Please allow popups and try again.',
+    authSyncNote: 'Secured with Email & Password and one-time email verification.',
     authGenericError: 'Unable to complete sign-in right now. Please try again.',
     authProfileTitle: 'Your Profile',
     authDisplayName: 'Display Name',
@@ -407,12 +421,22 @@ export const COPY: Record<
     authSyncedTag: 'Cloud synced',
     authEmailLabel: 'Email Address',
     authPasswordLabel: 'Password',
-    authEmailSignInBtn: 'Sign In with Email',
-    authEmailSignUpBtn: 'Create Account with Email',
-    authOrDivider: 'or',
-    authCheckEmailConfirm: 'Account created! Please check your email to confirm, then sign in.',
+    authEmailSignInBtn: 'Sign In',
+    authEmailSignUpBtn: 'Create Account & Send Code',
+    authEmailRequired: 'Please enter a valid email address.',
+    authPasswordMin: 'Password must be at least 6 characters.',
+    authCheckEmailConfirm: 'Verification code sent! Enter the code from your email below to sign in automatically.',
     authInvalidCreds: 'Invalid email or password.',
     authConfigMissing: 'Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable sign-in.',
+    authOtpTitle: 'Verify Your Email',
+    authOtpSubtitle: (email) => `Enter the verification code sent to ${email} to confirm your account and sign in automatically.`,
+    authOtpCodeLabel: 'Verification Code',
+    authOtpPlaceholder: 'Enter 6- or 8-digit code',
+    authOtpVerifyBtn: 'Verify & Sign In',
+    authOtpResendBtn: 'Resend Code',
+    authOtpResentSuccess: 'A fresh verification code has been sent to your email.',
+    authOtpInvalid: 'Invalid or expired verification code. Please check and try again.',
+    authBackLabel: 'Back',
     adminLinkLabel: 'Admin Studio',
     heroTitle: 'The Collection',
     heroSubtitle: 'Explore timeless relaxed pants and clean silhouettes built for everyday comfort',
@@ -442,6 +466,14 @@ export const COPY: Record<
     copiedLink: 'Link copied',
     favoriteAdd: (name) => `Save ${name} to favorites`,
     favoriteRemove: (name) => `Remove ${name} from favorites`,
+    rateProductTitle: 'Rate this piece',
+    submitRatingBtn: 'Submit Rating',
+    ratingSavedToast: 'Thank you! Your rating has updated this piece.',
+    reviewerNamePlaceholder: 'Your name (optional)',
+    reviewCommentPlaceholder: 'Share a note on fabric or fit (optional)...',
+    reviewsLabel: 'Customer Reviews',
+    noReviewsYet: 'Be the first to rate this piece.',
+    starLabel: (n) => `${n} ${n === 1 ? 'star' : 'stars'}`,
     craftTitle: 'Tailored for Quiet Motion',
     craftLead: 'Long-staple Egyptian cotton shaped into architectural relaxed pants that move between leisure and evening effortlessly.',
     pillars: [
@@ -508,16 +540,8 @@ export const COPY: Record<
     paymentMethod: 'Payment Method',
     paymentCod: 'Cash on Delivery',
     paymentCodSub: 'Pay in cash after inspecting your order',
-    paymentInstapay: 'InstaPay',
-    paymentInstapaySub: 'Instant bank transfer in EGP',
     paymentVodafone: 'Vodafone Cash',
     paymentVodafoneSub: 'Instant wallet transfer in EGP',
-    instapayTransferTitle: 'Transfer total to the VELOR InstaPay address:',
-    instapayTransferHint: 'Send via the InstaPay app, then enter your sender address or mobile number below.',
-    instapayAccountLabel: 'Sender InstaPay Address or Mobile',
-    instapayAccountPlaceholder: 'karim@instapay or 01012345678',
-    instapayRefLabel: 'Transaction Reference (Optional)',
-    instapayRefPlaceholder: 'e.g. IPN4829104',
     vodafoneTransferTitle: 'Transfer total to VELOR Vodafone Cash wallet:',
     vodafoneTransferHint: 'Dial *9*7# or use Ana Vodafone, then enter your sender wallet number below.',
     vodafoneCopy: 'Copy',
@@ -531,8 +555,14 @@ export const COPY: Record<
     orderConfirmedTitle: 'Order Confirmed',
     orderNumberLabel: 'Order Reference',
     orderPreparing: 'Preparing Shipment',
+    orderStatusLabels: {
+      preparing: 'Preparing Shipment',
+      confirmed: 'Confirmed',
+      shipped: 'Shipped',
+      delivered: 'Delivered',
+      cancelled: 'Cancelled',
+    },
     orderDeliveryNote: 'Our courier will call to confirm delivery within 24–48 hours. Inspection on delivery is included.',
-    orderDeliveryNoteInstapay: 'Your InstaPay order is received. Once the instant transfer is verified, we will call to deliver within 24–48 hours.',
     orderDeliveryNoteVodafone: 'Your Vodafone Cash order is received. Once the transfer is verified, we will call to deliver within 24–48 hours.',
     continueShopping: 'Continue Shopping',
     pastOrdersTitle: 'Recent Orders',

@@ -40,7 +40,6 @@ import {
   isSupabaseConfigured,
   seedDefaultProducts,
   signInWithEmailPassword,
-  signInWithGoogle,
   signOutUser,
   updateAdminOrderStatus,
   upsertAdminProduct,
@@ -90,10 +89,9 @@ const STATUS_LABELS: Record<OrderStatus, Record<Lang, string>> = {
   cancelled: { ar: 'ملغي', en: 'Cancelled' },
 };
 
-const PAYMENT_LABELS: Record<'cod' | 'vodafone_cash' | 'instapay', Record<Lang, string>> = {
+const PAYMENT_LABELS: Record<'cod' | 'vodafone_cash', Record<Lang, string>> = {
   cod: { ar: 'الدفع عند الاستلام', en: 'Cash on Delivery' },
   vodafone_cash: { ar: 'فودافون كاش', en: 'Vodafone Cash' },
-  instapay: { ar: 'إنستا باي', en: 'InstaPay' },
 };
 
 function createEmptyProduct(): AdminProduct {
@@ -154,7 +152,7 @@ export function AdminPage({
 
   const [orderSearch, setOrderSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
-  const [paymentFilter, setPaymentFilter] = useState<'all' | 'cod' | 'vodafone_cash' | 'instapay'>('all');
+  const [paymentFilter, setPaymentFilter] = useState<'all' | 'cod' | 'vodafone_cash'>('all');
 
   const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
   const [savingProduct, setSavingProduct] = useState(false);
@@ -213,18 +211,6 @@ export function AdminPage({
           ? t.authConfigMissing
           : t.authInvalidCreds
       );
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
-  const handleAdminGoogleLogin = async () => {
-    setAuthError('');
-    setAuthBusy(true);
-    try {
-      await signInWithGoogle('/admin');
-    } catch {
-      setAuthError(t.authGenericError);
     } finally {
       setAuthBusy(false);
     }
@@ -530,21 +516,6 @@ export function AdminPage({
                 {authBusy ? t.authBusy : t.authEmailSignInBtn}
               </button>
             </form>
-
-            <div className="my-4 flex items-center gap-3 text-[11px] text-[#7A746C] dark:text-[#989289]">
-              <span className="h-px flex-1 bg-[#1E1B18]/10 dark:bg-white/10" />
-              <span>{t.authOrDivider}</span>
-              <span className="h-px flex-1 bg-[#1E1B18]/10 dark:bg-white/10" />
-            </div>
-
-            <button
-              type="button"
-              disabled={authBusy}
-              onClick={handleAdminGoogleLogin}
-              className="flex h-11 w-full items-center justify-center rounded-full border border-[#1E1B18]/16 dark:border-white/16 bg-white dark:bg-[#1B1F25] text-sm font-medium text-[#1E1B18] dark:text-[#F2EFEA] hover:bg-[#EFECE7] dark:hover:bg-[#242931] transition-colors disabled:opacity-60"
-            >
-              {t.continueWithGoogle}
-            </button>
           </div>
         ) : !authorized ? (
           /* Signed in with non-admin email */
@@ -730,7 +701,7 @@ export function AdminPage({
                     value={paymentFilter}
                     onChange={(e) =>
                       setPaymentFilter(
-                        e.target.value as 'all' | 'cod' | 'vodafone_cash' | 'instapay'
+                        e.target.value as 'all' | 'cod' | 'vodafone_cash'
                       )
                     }
                     className="h-10 rounded-full border border-[#1E1B18]/12 dark:border-white/12 bg-white dark:bg-[#171B20] px-4 text-xs font-medium"
@@ -738,7 +709,6 @@ export function AdminPage({
                     <option value="all">{lang === 'ar' ? 'كل طرق الدفع' : 'All Payments'}</option>
                     <option value="cod">{PAYMENT_LABELS.cod[lang]}</option>
                     <option value="vodafone_cash">{PAYMENT_LABELS.vodafone_cash[lang]}</option>
-                    <option value="instapay">{PAYMENT_LABELS.instapay[lang]}</option>
                   </select>
                 </div>
 
@@ -766,7 +736,7 @@ export function AdminPage({
                               {ord.orderNumber}
                             </span>
                             <span className="rounded-full bg-[#EFECE7] dark:bg-white/10 px-3 py-1 text-xs font-medium">
-                              {PAYMENT_LABELS[ord.customer.paymentMethod][lang]}
+                              {(PAYMENT_LABELS[ord.customer.paymentMethod] ?? PAYMENT_LABELS.cod)[lang]}
                             </span>
                             {ord.paymentSummary && (
                               <span dir="ltr" className="text-xs text-[#648E9B] font-medium">
@@ -1046,6 +1016,72 @@ export function AdminPage({
                     )
                   }
                   className="h-10 w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-white dark:bg-[#1B1F25] px-3.5 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  {lang === 'ar' ? 'مواصفات الخامة (عربي)' : 'Fabric Spec (Arabic)'}
+                </label>
+                <input
+                  type="text"
+                  value={editingProduct.fabricSpec.ar}
+                  onChange={(e) =>
+                    setEditingProduct((p) =>
+                      p ? { ...p, fabricSpec: { ...p.fabricSpec, ar: e.target.value } } : p
+                    )
+                  }
+                  className="h-10 w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-white dark:bg-[#1B1F25] px-3.5 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  {lang === 'ar' ? 'مواصفات الخامة (إنجليزي)' : 'Fabric Spec (English)'}
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={editingProduct.fabricSpec.en}
+                  onChange={(e) =>
+                    setEditingProduct((p) =>
+                      p ? { ...p, fabricSpec: { ...p.fabricSpec, en: e.target.value } } : p
+                    )
+                  }
+                  className="h-10 w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-white dark:bg-[#1B1F25] px-3.5 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  {lang === 'ar' ? 'الوصف التفصيلي (عربي)' : 'Description (Arabic)'}
+                </label>
+                <textarea
+                  rows={2}
+                  value={editingProduct.description.ar}
+                  onChange={(e) =>
+                    setEditingProduct((p) =>
+                      p ? { ...p, description: { ...p.description, ar: e.target.value } } : p
+                    )
+                  }
+                  className="w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-white dark:bg-[#1B1F25] px-3.5 py-2 text-sm resize-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium mb-1">
+                  {lang === 'ar' ? 'الوصف التفصيلي (إنجليزي)' : 'Description (English)'}
+                </label>
+                <textarea
+                  rows={2}
+                  dir="ltr"
+                  value={editingProduct.description.en}
+                  onChange={(e) =>
+                    setEditingProduct((p) =>
+                      p ? { ...p, description: { ...p.description, en: e.target.value } } : p
+                    )
+                  }
+                  className="w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-white dark:bg-[#1B1F25] px-3.5 py-2 text-sm resize-none"
                 />
               </div>
 

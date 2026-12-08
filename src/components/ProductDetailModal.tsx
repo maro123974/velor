@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -15,7 +15,7 @@ import {
   type SizeCode,
 } from '../data/products';
 import { COPY } from '../data/translations';
-import { formatPrice } from '../utils/storeLogic';
+import { formatPrice, type ProductReview } from '../utils/storeLogic';
 import { ResilientImage } from './ResilientImage';
 
 interface ProductDetailModalProps {
@@ -23,9 +23,17 @@ interface ProductDetailModalProps {
   lang: Lang;
   isFavorite: boolean;
   defaultSizeHint?: SizeCode;
+  reviews: ProductReview[];
+  defaultReviewerName?: string;
   onClose: () => void;
   onToggleFavorite: (productId: string) => void;
   onAddToCart: (product: Product, size: SizeCode, colorId: string) => void;
+  onSubmitReview: (
+    productId: string,
+    stars: number,
+    reviewerName: string,
+    comment: string
+  ) => Promise<void>;
 }
 
 export function ProductDetailModal({
@@ -33,9 +41,12 @@ export function ProductDetailModal({
   lang,
   isFavorite,
   defaultSizeHint,
+  reviews,
+  defaultReviewerName,
   onClose,
   onToggleFavorite,
   onAddToCart,
+  onSubmitReview,
 }: ProductDetailModalProps) {
   const t = COPY[lang];
   const isRtl = lang === 'ar';
@@ -44,6 +55,16 @@ export function ProductDetailModal({
   const [selectedColorId, setSelectedColorId] = useState<string>('');
   const [copied, setCopied] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
+
+  // Interactive star rating & review state
+  const [ratingStars, setRatingStars] = useState(5);
+  const [hoverStars, setHoverStars] = useState(0);
+  const [reviewerName, setReviewerName] = useState(defaultReviewerName ?? '');
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewSaved, setReviewSaved] = useState(false);
+
+  const productId = product?.id ?? '';
 
   useEffect(() => {
     if (!product) return;
@@ -57,7 +78,15 @@ export function ProductDetailModal({
     setSelectedColorId(product.colors[0]?.id ?? '');
     setCopied(false);
     setJustAdded(false);
-  }, [product, defaultSizeHint]);
+  }, [productId, defaultSizeHint]);
+
+  useEffect(() => {
+    setRatingStars(5);
+    setHoverStars(0);
+    setReviewerName(defaultReviewerName ?? '');
+    setReviewComment('');
+    setReviewSaved(false);
+  }, [productId, defaultReviewerName]);
 
   useEffect(() => {
     if (!product) return;
@@ -73,7 +102,7 @@ export function ProductDetailModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [product, onClose]);
+  }, [productId, onClose]);
 
   const handleShare = async () => {
     if (!product) return;
@@ -94,7 +123,22 @@ export function ProductDetailModal({
     window.setTimeout(() => setJustAdded(false), 1200);
   };
 
+  const handleReviewSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!product || submittingReview) return;
+    setSubmittingReview(true);
+    try {
+      await onSubmitReview(product.id, ratingStars, reviewerName.trim(), reviewComment.trim());
+      setReviewComment('');
+      setReviewSaved(true);
+      window.setTimeout(() => setReviewSaved(false), 2600);
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
   const activeColor = product?.colors.find((c) => c.id === selectedColorId) ?? product?.colors[0];
+  const displayStars = hoverStars || ratingStars;
 
   return (
     <AnimatePresence>
@@ -119,10 +163,10 @@ export function ProductDetailModal({
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 32, opacity: 0, scale: 0.985 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="relative flex w-full max-h-[96svh] h-[96svh] sm:h-[94svh] lg:h-[min(640px,88svh)] lg:max-h-[88svh] lg:max-w-[960px] flex-col lg:grid lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] overflow-hidden rounded-t-[28px] lg:rounded-[34px] bg-[#E8E2DA] dark:bg-[#14171B] dark:border dark:border-white/10 shadow-[0_32px_80px_-24px_rgba(10,12,14,0.55)]"
+            className="relative flex w-full max-h-[96svh] h-[96svh] sm:h-[94svh] lg:h-[min(680px,88svh)] lg:max-h-[88svh] lg:max-w-[960px] flex-col lg:grid lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] overflow-hidden rounded-t-[28px] lg:rounded-[34px] bg-[#E8E2DA] dark:bg-[#14171B] dark:border dark:border-white/10 shadow-[0_32px_80px_-24px_rgba(10,12,14,0.55)]"
           >
-            {/* Visual gallery side — absolute image prevents intrinsic height from stretching the grid */}
-            <div className="relative lg:col-span-6 h-[38svh] min-h-[210px] max-h-[360px] lg:max-h-none lg:h-full lg:min-h-0 bg-[#DDD8D1] dark:bg-[#1B1F25] shrink-0 overflow-hidden">
+            {/* Visual gallery side */}
+            <div className="relative lg:col-span-6 h-[36svh] min-h-[200px] max-h-[340px] lg:max-h-none lg:h-full lg:min-h-0 bg-[#DDD8D1] dark:bg-[#1B1F25] shrink-0 overflow-hidden">
               <ResilientImage
                 src={product.image}
                 alt={product.name[lang]}
@@ -179,7 +223,7 @@ export function ProductDetailModal({
                   >
                     <Heart
                       className={`h-[19px] w-[19px] transition-colors ${
-                        isFavorite ? 'fill-white text-white' : 'text-white'
+                        isFavorite ? 'fill-[#E11D48] text-[#E11D48]' : 'text-white'
                       }`}
                       strokeWidth={1.75}
                     />
@@ -199,14 +243,14 @@ export function ProductDetailModal({
 
             {/* Warm frosted sand-glass contiguous purchase sheet — pinned footer guarantees full CTA visibility */}
             <div className="sand-glass-sheet relative -mt-6 lg:mt-0 lg:col-span-6 flex flex-1 min-h-0 lg:h-full flex-col overflow-hidden rounded-t-[28px] lg:rounded-none">
-              <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-4 pb-4 sm:px-7 sm:pt-7 sm:pb-5">
+              <div className="flex-1 min-h-0 overflow-y-auto px-5 pt-4 pb-5 sm:px-7 sm:pt-7 sm:pb-6">
                 {/* Tactile sheet grabber cue on mobile */}
                 <div
                   aria-hidden="true"
                   className="mx-auto mb-3 h-1 w-9 rounded-full bg-[#1E1B18]/15 dark:bg-white/20 lg:hidden"
                 />
 
-                {/* Header row: serif title + soft ivory star rating */}
+                {/* Header row: serif title + soft ivory live star rating */}
                 <div className="flex items-start justify-between gap-3">
                   <h2
                     id="pdp-title"
@@ -221,6 +265,11 @@ export function ProductDetailModal({
                   >
                     <Star className="h-3.5 w-3.5 fill-[#EAB308] text-[#EAB308]" aria-hidden="true" />
                     <span>{product.rating.toFixed(1)}</span>
+                    {product.reviewCount > 0 && (
+                      <span className="text-[11px] font-normal opacity-70">
+                        ({product.reviewCount})
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -269,7 +318,7 @@ export function ProductDetailModal({
                   </div>
                 </div>
 
-                {/* Rounded pill size selector — all sizes open and selectable */}
+                {/* Rounded pill size selector */}
                 <div className="mt-4 sm:mt-6">
                   <span className="block text-[12px] tracking-[0.06em] text-[#6A645D] dark:text-[#9C968E]">
                     {t.sizeLabel}
@@ -301,9 +350,136 @@ export function ProductDetailModal({
                     })}
                   </div>
                 </div>
+
+                {/* Live Customer Star Rating & Reviews Section */}
+                <div className="mt-6 border-t border-[#1E1B18]/10 dark:border-white/10 pt-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#1E1B18] dark:text-[#F2EFEA]">
+                      {t.rateProductTitle}
+                    </span>
+                    <span className="text-[11px] tabular-nums text-[#6B655E] dark:text-[#9C968E]">
+                      {product.rating.toFixed(1)} / 5 · {product.reviewCount}
+                    </span>
+                  </div>
+
+                  <form onSubmit={handleReviewSubmit} className="mt-2.5 space-y-2.5">
+                    <div
+                      className="flex items-center gap-1"
+                      role="group"
+                      aria-label={t.rateProductTitle}
+                      onMouseLeave={() => setHoverStars(0)}
+                    >
+                      {[1, 2, 3, 4, 5].map((starValue) => {
+                        const active = starValue <= displayStars;
+                        return (
+                          <button
+                            key={starValue}
+                            type="button"
+                            onMouseEnter={() => setHoverStars(starValue)}
+                            onClick={() => setRatingStars(starValue)}
+                            aria-label={t.starLabel(starValue)}
+                            aria-pressed={ratingStars === starValue}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-white/60 dark:hover:bg-white/10 transition-colors"
+                          >
+                            <Star
+                              className={`h-[18px] w-[18px] transition-colors ${
+                                active
+                                  ? 'fill-[#EAB308] text-[#EAB308]'
+                                  : 'text-[#9B948B] dark:text-[#6F6A62]'
+                              }`}
+                              strokeWidth={1.75}
+                            />
+                          </button>
+                        );
+                      })}
+                      <span className="ms-2 text-xs font-medium tabular-nums text-[#5F5A54] dark:text-[#A9A39A]">
+                        {ratingStars}/5
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {!defaultReviewerName && (
+                        <input
+                          type="text"
+                          maxLength={60}
+                          value={reviewerName}
+                          onChange={(e) => setReviewerName(e.target.value)}
+                          placeholder={t.reviewerNamePlaceholder}
+                          className="h-9 rounded-[12px] border border-[#1E1B18]/12 dark:border-white/12 bg-white/75 dark:bg-[#1B1F25] px-3 text-xs text-[#1E1B18] dark:text-[#F2EFEA] placeholder:text-[#8E877E]"
+                        />
+                      )}
+                      <input
+                        type="text"
+                        maxLength={240}
+                        value={reviewComment}
+                        onChange={(e) => setReviewComment(e.target.value)}
+                        placeholder={t.reviewCommentPlaceholder}
+                        className={`h-9 rounded-[12px] border border-[#1E1B18]/12 dark:border-white/12 bg-white/75 dark:bg-[#1B1F25] px-3 text-xs text-[#1E1B18] dark:text-[#F2EFEA] placeholder:text-[#8E877E] ${
+                          defaultReviewerName ? 'sm:col-span-2' : ''
+                        }`}
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="submit"
+                        disabled={submittingReview}
+                        className="inline-flex h-8 items-center justify-center rounded-full bg-white/90 dark:bg-white/12 px-4 text-xs font-medium text-[#1E1B18] dark:text-[#F2EFEA] border border-[#1E1B18]/12 dark:border-white/14 hover:bg-white dark:hover:bg-white/20 transition-colors disabled:opacity-60"
+                      >
+                        {t.submitRatingBtn}
+                      </button>
+
+                      {reviewSaved && (
+                        <span
+                          role="status"
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#2E5D6B] dark:text-[#8FB7C4]"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          {t.ratingSavedToast}
+                        </span>
+                      )}
+                    </div>
+                  </form>
+
+                  {/* Recent customer reviews list */}
+                  <div className="mt-4 space-y-2">
+                    <p className="text-[11px] font-medium text-[#6B655E] dark:text-[#9C968E]">
+                      {t.reviewsLabel}
+                    </p>
+                    {reviews.length === 0 ? (
+                      <p className="text-[11px] text-[#7A746C] dark:text-[#8E877E]">
+                        {t.noReviewsYet}
+                      </p>
+                    ) : (
+                      <div className="space-y-2">
+                        {reviews.slice(0, 4).map((rev) => (
+                          <div
+                            key={rev.id}
+                            className="rounded-[12px] bg-white/60 dark:bg-white/6 px-3 py-2 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium text-[#1E1B18] dark:text-[#F2EFEA] truncate">
+                                {rev.reviewerName}
+                              </span>
+                              <span className="inline-flex items-center gap-0.5 shrink-0 tabular-nums text-[11px]">
+                                <Star className="h-3 w-3 fill-[#EAB308] text-[#EAB308]" />
+                                {rev.stars}
+                              </span>
+                            </div>
+                            {rev.comment && (
+                              <p className="mt-1 text-[11px] leading-relaxed text-[#524C46] dark:text-[#B9B3AA]">
+                                {rev.comment}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
 
-              {/* Pinned bottom contiguous price + rounded Add to Cart CTA — always 100% visible */}
+              {/* Pinned bottom contiguous price + rounded Add to Cart CTA */}
               <div className="shrink-0 flex items-center justify-between gap-4 border-t border-[#1E1B18]/10 dark:border-white/10 bg-[#F4F0EA] dark:bg-[#121519] px-5 py-3.5 sm:px-7 sm:py-4 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
                 <div className="shrink-0">
                   <span className="block text-[10.5px] tracking-[0.08em] text-[#6B655E] dark:text-[#9C968E]">

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { PRODUCTS } from '../data/products';
 import {
   addToCart,
+  applyProductRatings,
   buildSafePaymentSummary,
   calculateCartTotals,
   evaluatePromoCode,
@@ -178,43 +179,13 @@ test('toggleWishlistId, formatPrice (always EGP), and generateOrderNumber work c
   assert.match(generateOrderNumber(123456), /^VLR-\d{4}$/);
 });
 
-test('validateCheckoutForm enforces InstaPay and Vodafone Cash payment inputs safely', () => {
+test('validateCheckoutForm enforces Vodafone Cash payment inputs safely', () => {
   const baseCustomer = {
     fullName: 'Karim Mansour',
     phone: '+20 101 234 5678',
     city: 'Cairo',
     address: '14 Hassan Sabry St, Zamalek',
   };
-
-  const badInsta = validateCheckoutForm(
-    { ...baseCustomer, paymentMethod: 'instapay' },
-    'en',
-    { instapayAccount: 'bad-handle', instapayRef: '12' }
-  );
-  assert.ok(badInsta.instapayAccount);
-  assert.ok(badInsta.instapayRef);
-
-  const okInstaHandle = validateCheckoutForm(
-    { ...baseCustomer, paymentMethod: 'instapay' },
-    'en',
-    { instapayAccount: 'karim@instapay', instapayRef: 'IPN4829104' }
-  );
-  assert.deepEqual(okInstaHandle, {});
-  assert.equal(
-    buildSafePaymentSummary('instapay', { instapayAccount: 'karim@instapay' }),
-    'InstaPay · ka***@instapay'
-  );
-
-  const okInstaMobile = validateCheckoutForm(
-    { ...baseCustomer, paymentMethod: 'instapay' },
-    'ar',
-    { instapayAccount: '012 3456 7890' }
-  );
-  assert.deepEqual(okInstaMobile, {});
-  assert.equal(
-    buildSafePaymentSummary('instapay', { instapayAccount: '012 3456 7890' }),
-    'InstaPay •••• 7890'
-  );
 
   const badVoda = validateCheckoutForm(
     { ...baseCustomer, paymentMethod: 'vodafone_cash' },
@@ -234,6 +205,22 @@ test('validateCheckoutForm enforces InstaPay and Vodafone Cash payment inputs sa
     buildSafePaymentSummary('vodafone_cash', { vodafonePhone: '010 1234 5678' }),
     'Vodafone Cash •••• 5678'
   );
+});
+
+test('applyProductRatings updates displayed rating and reviewCount dynamically from reviews', () => {
+  const updated = applyProductRatings([PRODUCTS[0]], {
+    [PRODUCTS[0].id]: [
+      {
+        id: 'r-1',
+        productId: PRODUCTS[0].id,
+        reviewerName: 'Omar',
+        stars: 1,
+        createdAt: '2026-12-08T00:00:00Z',
+      },
+    ],
+  });
+  assert.equal(updated[0].reviewCount, PRODUCTS[0].reviewCount + 1);
+  assert.ok(updated[0].rating < PRODUCTS[0].rating);
 });
 
 test('validateMemberProfile enforces optional vs required names and phone bounds', () => {

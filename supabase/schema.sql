@@ -35,7 +35,7 @@ create table if not exists public.products (
   updated_at timestamptz not null default now()
 );
 
--- 2. Orders table (supports cod, vodafone_cash, instapay; store wallet +201022973345)
+-- 2. Orders table (supports cod and vodafone_cash; store wallet +201022973345)
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),
   order_number text unique not null,
@@ -58,7 +58,7 @@ create table if not exists public.orders (
   customer_city text not null,
   customer_address text not null,
   payment_method text not null
-    check (payment_method in ('cod', 'vodafone_cash', 'instapay')),
+    check (payment_method in ('cod', 'vodafone_cash')),
   payment_summary text,
   store_phone text not null default '+201022973345',
   created_at timestamptz not null default now(),
@@ -84,10 +84,24 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+-- 4. Product reviews & star ratings table
+create table if not exists public.product_reviews (
+  id uuid primary key default gen_random_uuid(),
+  product_id text not null,
+  user_id uuid references auth.users(id) on delete set null,
+  reviewer_name text not null default 'VELOR Customer',
+  stars integer not null check (stars between 1 and 5),
+  comment text not null default '',
+  created_at timestamptz not null default now()
+);
+
+create index if not exists product_reviews_product_id_idx on public.product_reviews (product_id, created_at desc);
+
 -- Enable Row Level Security
 alter table public.products enable row level security;
 alter table public.orders enable row level security;
 alter table public.profiles enable row level security;
+alter table public.product_reviews enable row level security;
 
 -- Helper check: Admin email is strictly momenshohdyx1@gmail.com
 -- PRODUCTS policies: public read active products; admin full management
@@ -120,7 +134,7 @@ drop policy if exists "Anyone can place an order" on public.orders;
 create policy "Anyone can place an order"
   on public.orders for insert
   with check (
-    payment_method in ('cod', 'vodafone_cash', 'instapay')
+    payment_method in ('cod', 'vodafone_cash')
     and (user_id is null or user_id = auth.uid())
   );
 
@@ -159,3 +173,22 @@ create policy "Users update own profile"
   on public.profiles for update
   using (auth.uid() = id)
   with check (auth.uid() = id);
+
+-- PRODUCT REVIEWS policies: public read; anyone can submit a 1-5 star review; admin can delete
+drop policy if exists "Public can read product reviews" on public.product_reviews;
+create policy "Public can read product reviews"
+  on public.product_reviews for select
+  using (true);
+
+drop policy if exists "Anyone can submit product review" on public.product_reviews;
+create policy "Anyone can submit product review"
+  on public.product_reviews for insert
+  with check (
+    stars between 1 and 5
+    and (user_id is null or user_id = auth.uid())
+  );
+
+drop policy if exists "Admin can delete product reviews" on public.product_reviews;
+create policy "Admin can delete product reviews"
+  on public.product_reviews for delete
+  using (lower(coalesce(auth.jwt() ->> 'email', '')) = 'momenshohdyx1@gmail.com');

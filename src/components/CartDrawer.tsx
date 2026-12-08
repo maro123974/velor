@@ -19,7 +19,6 @@ import {
 import { EGYPT_CITIES, type Lang } from '../data/products';
 import { COPY } from '../data/translations';
 import {
-  VELOR_INSTAPAY_HANDLE,
   VELOR_VODAFONE_CASH_NUMBER,
   buildSafePaymentSummary,
   calculateCartTotals,
@@ -64,8 +63,6 @@ const INITIAL_FORM: CheckoutFormData = {
 const INITIAL_PAYMENT_DETAILS: EphemeralPaymentDetails = {
   vodafonePhone: '',
   vodafoneRef: '',
-  instapayAccount: '',
-  instapayRef: '',
 };
 
 export function CartDrawer({
@@ -93,7 +90,6 @@ export function CartDrawer({
     INITIAL_PAYMENT_DETAILS
   );
   const [copiedWallet, setCopiedWallet] = useState(false);
-  const [copiedInstapay, setCopiedInstapay] = useState(false);
   const [errors, setErrors] = useState<CheckoutErrors>({});
   const [latestOrder, setLatestOrder] = useState<OrderRecord | null>(null);
 
@@ -103,7 +99,6 @@ export function CartDrawer({
       setPromoError('');
       setErrors({});
       setCopiedWallet(false);
-      setCopiedInstapay(false);
       if (prefillCustomer) {
         setForm((prev) => ({
           ...prev,
@@ -154,34 +149,24 @@ export function CartDrawer({
     window.setTimeout(() => setCopiedWallet(false), 2000);
   };
 
-  const handleCopyInstapay = () => {
-    if (navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(VELOR_INSTAPAY_HANDLE).catch(() => {});
-    }
-    setCopiedInstapay(true);
-    window.setTimeout(() => setCopiedInstapay(false), 2000);
-  };
-
   const handleSelectPayment = (method: PaymentMethod) => {
     setForm((f) => ({ ...f, paymentMethod: method }));
     setErrors((er) => ({
       ...er,
       vodafonePhone: undefined,
       vodafoneRef: undefined,
-      instapayAccount: undefined,
-      instapayRef: undefined,
     }));
   };
 
   const getPaymentLabel = (method: PaymentMethod, summary?: string): string => {
     if (summary) return summary;
-    if (method === 'instapay') return t.paymentInstapay;
     if (method === 'vodafone_cash') return t.paymentVodafone;
     return t.paymentCod;
   };
 
   const handleSubmitOrder = (e: FormEvent) => {
     e.preventDefault();
+    if (items.length === 0) return;
     const validationErrors = validateCheckoutForm(form, lang, paymentDetails);
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) return;
@@ -764,167 +749,6 @@ export function CartDrawer({
                         </AnimatePresence>
                       </div>
 
-                      {/* InstaPay */}
-                      <div
-                        className={`rounded-[16px] border transition-colors overflow-hidden ${
-                          form.paymentMethod === 'instapay'
-                            ? 'border-[#1E1B18] dark:border-[#F2EFEA] bg-white dark:bg-[#1F242B] shadow-xs'
-                            : 'border-[#1E1B18]/12 dark:border-white/12 bg-white/55 dark:bg-[#181C21] hover:border-[#1E1B18]/28 dark:hover:border-white/25'
-                        }`}
-                      >
-                        <label
-                          className={`flex items-center justify-between gap-3 px-4 py-3 cursor-pointer ${
-                            form.paymentMethod === 'instapay'
-                              ? 'text-[#1E1B18] dark:text-[#F2EFEA]'
-                              : 'text-[#5F5A54] dark:text-[#A9A39A]'
-                          }`}
-                        >
-                          <span className="flex items-center gap-3 min-w-0">
-                            <input
-                              type="radio"
-                              name="paymentMethod"
-                              value="instapay"
-                              checked={form.paymentMethod === 'instapay'}
-                              onChange={() => handleSelectPayment('instapay')}
-                              className="accent-[#1E1B18] dark:accent-[#8FB7C4] shrink-0"
-                            />
-                            <span className="min-w-0">
-                              <span className="block text-sm font-medium leading-tight">
-                                {t.paymentInstapay}
-                              </span>
-                              <span className="mt-0.5 block text-[11px] text-[#7A746C] dark:text-[#989289]">
-                                {t.paymentInstapaySub}
-                              </span>
-                            </span>
-                          </span>
-                          <span
-                            dir="ltr"
-                            className="inline-flex h-8 w-11 shrink-0 items-center justify-center rounded-lg bg-[#4B1D7C] text-[9.5px] font-extrabold tracking-tight text-white"
-                          >
-                            IPN
-                          </span>
-                        </label>
-
-                        <AnimatePresence initial={false}>
-                          {form.paymentMethod === 'instapay' && (
-                            <motion.div
-                              key="instapay-fields"
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: 'auto', opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                              transition={{ duration: 0.22 }}
-                              className="overflow-hidden"
-                            >
-                              <div className="space-y-3 border-t border-[#1E1B18]/10 dark:border-white/10 bg-[#F8F6F3]/80 dark:bg-[#161A1F] px-4 py-3.5">
-                                <div className="rounded-[12px] border border-[#4B1D7C]/22 bg-[#4B1D7C]/[0.06] dark:bg-[#6D35A8]/18 px-3.5 py-2.5">
-                                  <p className="text-[11px] font-medium text-[#3F3A35] dark:text-[#E6E1D9]">
-                                    {t.instapayTransferTitle}
-                                  </p>
-                                  <div className="mt-1.5 flex items-center justify-between gap-2">
-                                    <div className="min-w-0">
-                                      <span
-                                        dir="ltr"
-                                        className="block text-sm font-bold tracking-[0.01em] text-[#4B1D7C] dark:text-[#D5B5FA]"
-                                      >
-                                        {VELOR_INSTAPAY_HANDLE}
-                                      </span>
-                                      <span
-                                        dir="ltr"
-                                        className="block text-[11px] font-semibold tabular-nums text-[#5F5A54] dark:text-[#C5BFB6]"
-                                      >
-                                        {VELOR_VODAFONE_CASH_NUMBER}
-                                      </span>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={handleCopyInstapay}
-                                      className="inline-flex h-7 items-center gap-1 rounded-full bg-white dark:bg-[#1F242B] px-2.5 text-[11px] font-medium text-[#1E1B18] dark:text-[#F2EFEA] border border-[#1E1B18]/12 dark:border-white/14 hover:bg-[#EFECE7] dark:hover:bg-white/15 transition-colors whitespace-nowrap"
-                                    >
-                                      {copiedInstapay ? (
-                                        <>
-                                          <Check className="h-3 w-3 text-[#2E7D4F]" />
-                                          <span>{t.vodafoneCopied}</span>
-                                        </>
-                                      ) : (
-                                        <>
-                                          <Copy className="h-3 w-3" />
-                                          <span>{t.vodafoneCopy}</span>
-                                        </>
-                                      )}
-                                    </button>
-                                  </div>
-                                  <p className="mt-1.5 text-[10.5px] leading-relaxed text-[#6B655E] dark:text-[#B9B3AA]">
-                                    {t.instapayTransferHint}
-                                  </p>
-                                </div>
-
-                                <div>
-                                  <label
-                                    htmlFor="checkout-instapay-account"
-                                    className="block text-[11px] font-medium text-[#4B4640] dark:text-[#C5BFB6] mb-1"
-                                  >
-                                    {t.instapayAccountLabel}
-                                  </label>
-                                  <input
-                                    id="checkout-instapay-account"
-                                    type="text"
-                                    dir="ltr"
-                                    autoComplete="off"
-                                    placeholder={t.instapayAccountPlaceholder}
-                                    value={paymentDetails.instapayAccount ?? ''}
-                                    onChange={(e) => {
-                                      setPaymentDetails((p) => ({
-                                        ...p,
-                                        instapayAccount: e.target.value,
-                                      }));
-                                      if (errors.instapayAccount)
-                                        setErrors((er) => ({ ...er, instapayAccount: undefined }));
-                                    }}
-                                    className="h-10 w-full rounded-[11px] border border-[#1E1B18]/14 dark:border-white/14 bg-white dark:bg-[#1B1F25] px-3 text-xs text-start text-[#1E1B18] dark:text-[#F2EFEA] placeholder:text-[#9A938A]"
-                                  />
-                                  {errors.instapayAccount && (
-                                    <p role="alert" className="mt-1 text-[11px] text-[#A23B32] dark:text-[#F09A92]">
-                                      {errors.instapayAccount}
-                                    </p>
-                                  )}
-                                </div>
-
-                                <div>
-                                  <label
-                                    htmlFor="checkout-instapay-ref"
-                                    className="block text-[11px] font-medium text-[#4B4640] dark:text-[#C5BFB6] mb-1"
-                                  >
-                                    {t.instapayRefLabel}
-                                  </label>
-                                  <input
-                                    id="checkout-instapay-ref"
-                                    type="text"
-                                    dir="ltr"
-                                    maxLength={24}
-                                    placeholder={t.instapayRefPlaceholder}
-                                    value={paymentDetails.instapayRef ?? ''}
-                                    onChange={(e) => {
-                                      setPaymentDetails((p) => ({
-                                        ...p,
-                                        instapayRef: e.target.value,
-                                      }));
-                                      if (errors.instapayRef)
-                                        setErrors((er) => ({ ...er, instapayRef: undefined }));
-                                    }}
-                                    className="h-10 w-full rounded-[11px] border border-[#1E1B18]/14 dark:border-white/14 bg-white dark:bg-[#1B1F25] px-3 text-xs tabular-nums text-start text-[#1E1B18] dark:text-[#F2EFEA] placeholder:text-[#9A938A]"
-                                  />
-                                  {errors.instapayRef && (
-                                    <p role="alert" className="mt-1 text-[11px] text-[#A23B32] dark:text-[#F09A92]">
-                                      {errors.instapayRef}
-                                    </p>
-                                  )}
-                                </div>
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-
                       {/* Cash on Delivery */}
                       <label
                         className={`flex items-center justify-between gap-3 rounded-[16px] border px-4 py-3 cursor-pointer transition-colors ${
@@ -992,9 +816,7 @@ export function CartDrawer({
                     {t.orderNumberLabel}: <span className="tabular-nums">{latestOrder.orderNumber}</span>
                   </h3>
                   <p className="mt-3 text-sm leading-relaxed text-[#5F5A54] dark:text-[#A9A39A]">
-                    {latestOrder.customer.paymentMethod === 'instapay'
-                      ? t.orderDeliveryNoteInstapay
-                      : latestOrder.customer.paymentMethod === 'vodafone_cash'
+                    {latestOrder.customer.paymentMethod === 'vodafone_cash'
                       ? t.orderDeliveryNoteVodafone
                       : t.orderDeliveryNote}
                   </p>
@@ -1062,7 +884,7 @@ export function CartDrawer({
                         {ord.orderNumber}
                       </span>
                       <span className="text-xs text-[#527E8C] dark:text-[#8FB7C4] font-medium">
-                        {t.orderPreparing}
+                        {t.orderStatusLabels[ord.status ?? 'preparing'] ?? t.orderPreparing}
                       </span>
                     </div>
                     <p className="text-xs text-[#6B655E] dark:text-[#9C968E]">

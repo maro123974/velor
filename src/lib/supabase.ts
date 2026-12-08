@@ -8,7 +8,7 @@ import {
   type ProductColor,
   type SizeCode,
 } from '../data/products';
-import type { CartItem, OrderRecord, PaymentMethod } from '../utils/storeLogic';
+import type { CartItem, OrderRecord, PaymentMethod, ProductReview } from '../utils/storeLogic';
 
 export type ThemeMode = 'light' | 'dark';
 export type OrderStatus = 'preparing' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
@@ -116,7 +116,6 @@ function clampString(val: string | null | undefined, max: number): string {
 }
 
 function sanitizePaymentMethod(raw: unknown): PaymentMethod {
-  if (raw === 'instapay') return 'instapay';
   if (raw === 'vodafone_cash') return 'vodafone_cash';
   return 'cod';
 }
@@ -356,21 +355,6 @@ export function subscribeToAuth(callback: (user: AuthUser | null) => void): () =
   };
 }
 
-export async function signInWithGoogle(redirectPath?: string): Promise<void> {
-  if (!supabase) {
-    throw new Error('SUPABASE_NOT_CONFIGURED');
-  }
-  const target =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}${redirectPath ?? window.location.pathname}`
-      : undefined;
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: target ? { redirectTo: target } : undefined,
-  });
-  if (error) throw error;
-}
-
 export async function signInWithEmailPassword(email: string, password: string): Promise<AuthUser | null> {
   if (!supabase) {
     throw new Error('SUPABASE_NOT_CONFIGURED');
@@ -403,6 +387,50 @@ export async function signUpWithEmailPassword(
     user: mapSupabaseUser(data.user),
     needsEmailConfirmation: !data.session,
   };
+}
+
+export async function verifyEmailOtpCode(
+  email: string,
+  token: string
+): Promise<AuthUser | null> {
+  if (!supabase) {
+    throw new Error('SUPABASE_NOT_CONFIGURED');
+  }
+  const cleanEmail = email.trim();
+  const cleanToken = token.trim();
+
+  const signupAttempt = await supabase.auth.verifyOtp({
+    email: cleanEmail,
+    token: cleanToken,
+    type: 'signup',
+  });
+
+  if (!signupAttempt.error) {
+    return mapSupabaseUser(signupAttempt.data.user);
+  }
+
+  const emailAttempt = await supabase.auth.verifyOtp({
+    email: cleanEmail,
+    token: cleanToken,
+    type: 'email',
+  });
+
+  if (emailAttempt.error) {
+    throw emailAttempt.error;
+  }
+
+  return mapSupabaseUser(emailAttempt.data.user);
+}
+
+export async function resendSignupOtp(email: string): Promise<void> {
+  if (!supabase) {
+    throw new Error('SUPABASE_NOT_CONFIGURED');
+  }
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: email.trim(),
+  });
+  if (error) throw error;
 }
 
 export async function signOutUser(): Promise<void> {
@@ -494,6 +522,87 @@ export async function seedDefaultProducts(): Promise<AdminProduct[]> {
 
   if (error) throw error;
   return (data ?? []).map((row) => mapProductRow(row as Record<string, unknown>));
+}
+
+export async function fetchProductReviews(): Promise<Record<string, ProductReview[]>> {
+  if (!supabase) return {};
+  try {
+    const { data, error } = await supabase
+      .from('product_reviews')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(400);
+
+    if (error || !data) return {};
+
+    const grouped: Record<string, ProductReview[]> = {};
+    for (const row of data as Record<string, unknown>[]) {
+      const productId = String(row.product_id ?? '');
+      if (!productId) continue;
+      const review: ProductReview = {
+        id: String(row.id ?? `${productId}-${Date.now()}`),
+        productId,
+        reviewerName: clampString(String(row.reviewer_name ?? ''), 60) || 'VELOR Member',
+        stars: Math.min(5, Math.max(1, Math.round(Number(row.stars ?? 5)))),
+        comment: clampString(String(row.comment ?? ''), 280),
+        createdAt: String(row.created_at ?? new Date().toISOString()),
+      };
+      if (!grouped[productId]) grouped[productId] = [];
+      grouped[productId].push(review);
+    }
+    return grouped;
+  } catch {
+    return {};
+  }
+}
+
+export async function submitProductReview(input: {
+  productId: string;
+  stars: number;
+  reviewerName: string;
+  comment?: string;
+  userId?: string | null;
+}): Promise<ProductReview> {
+  const cleanStars = Math.min(5, Math.max(1, Math.round(input.stars)));
+  const cleanName = clampString(input.reviewerName, 60) || 'VELOR Customer';
+  const cleanComment = clampString(input.comment ?? '', 280);
+  const localReview: ProductReview = {
+    id: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    productId: input.productId,
+    reviewerName: cleanName,
+    stars: cleanStars,
+    comment: cleanComment,
+    createdAt: new Date().toISOString(),
+  };
+
+  if (!supabase) return localReview;
+
+  try {
+    const { data, error } = await supabase
+      .from('product_reviews')
+      .insert({
+        product_id: clampString(input.productId, 64),
+        user_id: input.userId ?? null,
+        reviewer_name: cleanName,
+        stars: cleanStars,
+        comment: cleanComment,
+      })
+      .select('*')
+      .single();
+
+    if (error || !data) return localReview;
+    const row = data as Record<string, unknown>;
+    return {
+      id: String(row.id ?? localReview.id),
+      productId: String(row.product_id ?? input.productId),
+      reviewerName: String(row.reviewer_name ?? cleanName),
+      stars: Number(row.stars ?? cleanStars),
+      comment: String(row.comment ?? cleanComment),
+      createdAt: String(row.created_at ?? localReview.createdAt),
+    };
+  } catch {
+    return localReview;
+  }
 }
 
 export async function saveOrderToSupabase(

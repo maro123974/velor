@@ -12,6 +12,7 @@ import {
 import { COPY } from './data/translations';
 import {
   addToCart,
+  applyProductRatings,
   calculateCartTotals,
   filterAndSortProducts,
   removeFromCart,
@@ -19,23 +20,27 @@ import {
   updateCartQuantity,
   type CartItem,
   type OrderRecord,
+  type ProductReview,
 } from './utils/storeLogic';
 import { useDisplayRefreshRate, useSkyMode } from './utils/refreshRate';
 import {
   ensureUserProfile,
+  fetchProductReviews,
   fetchStorefrontProducts,
   fetchUserOrders,
   isAdminUser,
   isSupabaseConfigured,
+  resendSignupOtp,
   saveOrderToSupabase,
   signInWithEmailPassword,
-  signInWithGoogle,
   signOutUser,
   signUpWithEmailPassword,
+  submitProductReview,
   subscribeToAuth,
   syncUserPreferences,
   syncUserWishlist,
   updateUserProfileFields,
+  verifyEmailOtpCode,
   type AuthUser,
   type ThemeMode,
   type UserProfileDoc,
@@ -68,6 +73,7 @@ const STORAGE_KEYS = {
   cart: 'velor_cart_v1',
   wishlist: 'velor_wishlist_v1',
   orders: 'velor_orders_v1',
+  reviews: 'velor_reviews_v1',
   promo: 'velor_promo_v1',
   lang: 'velor_lang_v1',
   theme: 'velor_theme_v1',
@@ -92,6 +98,28 @@ function mergeOrdersByNumber(cloud: OrderRecord[], local: OrderRecord[]): OrderR
     out.push(ord);
   }
   return out;
+}
+
+function mergeReviewsMap(
+  remote: Record<string, ProductReview[]>,
+  local: Record<string, ProductReview[]>
+): Record<string, ProductReview[]> {
+  const merged: Record<string, ProductReview[]> = {};
+  const keys = new Set([...Object.keys(remote), ...Object.keys(local)]);
+  for (const productId of keys) {
+    const combined = [...(remote[productId] ?? []), ...(local[productId] ?? [])];
+    const seen = new Set<string>();
+    const deduped: ProductReview[] = [];
+    for (const rev of combined) {
+      if (seen.has(rev.id)) continue;
+      seen.add(rev.id);
+      deduped.push(rev);
+    }
+    if (deduped.length > 0) {
+      merged[productId] = deduped.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    }
+  }
+  return merged;
 }
 
 function syncCartWithCatalog(items: CartItem[], catalog: Product[] = PRODUCTS): CartItem[] {
@@ -133,13 +161,16 @@ export default function App() {
 
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => isAdminRoutePath());
   const [catalogProducts, setCatalogProducts] = useState<Product[]>(PRODUCTS);
+  const [reviewsByProduct, setReviewsByProduct] = useState<Record<string, ProductReview[]>>(() =>
+    readStorage<Record<string, ProductReview[]>>(STORAGE_KEYS.reviews, {})
+  );
 
   const [category, setCategory] = useState<CategoryId>('all');
   const [onlyWishlist, setOnlyWishlist] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
 
-  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [cartView, setCartView] = useState<DrawerView>('bag');
@@ -222,9 +253,15 @@ export default function App() {
   }, []);
 
   const refreshCatalog = useCallback(async () => {
-    const { products } = await fetchStorefrontProducts();
+    const [{ products }, remoteReviews] = await Promise.all([
+      fetchStorefrontProducts(),
+      fetchProductReviews(),
+    ]);
     setCatalogProducts(products);
     setCartItems((prev) => syncCartWithCatalog(prev, products));
+    if (Object.keys(remoteReviews).length > 0) {
+      setReviewsByProduct((prev) => mergeReviewsMap(remoteReviews, prev));
+    }
   }, []);
 
   useEffect(() => {
@@ -297,6 +334,14 @@ export default function App() {
 
   useEffect(() => {
     try {
+      window.localStorage.setItem(STORAGE_KEYS.reviews, JSON.stringify(reviewsByProduct));
+    } catch {
+      // ignore
+    }
+  }, [reviewsByProduct]);
+
+  useEffect(() => {
+    try {
       window.localStorage.setItem(STORAGE_KEYS.promo, JSON.stringify(promoCode));
     } catch {
       // ignore
@@ -305,6 +350,20 @@ export default function App() {
 
   const t = COPY[lang];
 
+  const effectiveProducts = useMemo(
+    () => applyProductRatings(catalogProducts, reviewsByProduct),
+    [catalogProducts, reviewsByProduct]
+  );
+
+  const selectedProduct = useMemo(
+    () => effectiveProducts.find((p) => p.id === selectedProductId) ?? null,
+    [effectiveProducts, selectedProductId]
+  );
+
+  const handleSelectProduct = useCallback((product: Product) => {
+    setSelectedProductId(product.id);
+  }, []);
+
   const totals = useMemo(
     () => calculateCartTotals(cartItems, promoCode),
     [cartItems, promoCode]
@@ -312,14 +371,14 @@ export default function App() {
 
   const visibleProducts = useMemo(
     () =>
-      filterAndSortProducts(catalogProducts, {
+      filterAndSortProducts(effectiveProducts, {
         category,
         query: searchQuery,
         sortBy,
         wishlistIds,
         onlyWishlist,
       }),
-    [catalogProducts, category, searchQuery, sortBy, wishlistIds, onlyWishlist]
+    [effectiveProducts, category, searchQuery, sortBy, wishlistIds, onlyWishlist]
   );
 
   const handleToggleLang = useCallback(() => {
@@ -358,11 +417,38 @@ export default function App() {
   const handleAddToCart = useCallback(
     (product: Product, size: SizeCode, colorId: string) => {
       setCartItems((prev) => addToCart(prev, product, size, colorId));
-      setSelectedProduct(null);
+      setSelectedProductId(null);
       setCartView('bag');
       setCartOpen(true);
     },
     []
+  );
+
+  const handleSubmitReview = useCallback(
+    async (
+      productId: string,
+      stars: number,
+      reviewerName: string,
+      comment: string
+    ) => {
+      const fallbackName =
+        reviewerName ||
+        profile?.displayName ||
+        user?.displayName ||
+        (latestLangRef.current === 'ar' ? 'عميل VELOR' : 'VELOR Customer');
+      const saved = await submitProductReview({
+        productId,
+        stars,
+        reviewerName: fallbackName,
+        comment,
+        userId: user?.uid ?? null,
+      });
+      setReviewsByProduct((prev) => ({
+        ...prev,
+        [productId]: [saved, ...(prev[productId] ?? []).filter((r) => r.id !== saved.id)],
+      }));
+    },
+    [profile, user]
   );
 
   const handleUpdateQty = useCallback((key: string, delta: number) => {
@@ -390,36 +476,6 @@ export default function App() {
     setAuthInfo('');
   }, []);
 
-  const handleGoogleAuth = useCallback(
-    async (
-      _mode: AuthTab,
-      signupPrefs?: {
-        displayName: string;
-        city: string;
-        phone: string;
-        preferredSize: SizeCode;
-      }
-    ) => {
-      if (!isSupabaseConfigured) {
-        setAuthError(COPY[latestLangRef.current].authConfigMissing);
-        return;
-      }
-      setAuthBusy(true);
-      setAuthError('');
-      setAuthInfo('');
-      pendingSignupPrefsRef.current = signupPrefs ?? null;
-      try {
-        await signInWithGoogle();
-      } catch {
-        pendingSignupPrefsRef.current = null;
-        setAuthError(COPY[latestLangRef.current].authGenericError);
-      } finally {
-        setAuthBusy(false);
-      }
-    },
-    []
-  );
-
   const handleEmailAuth = useCallback(
     async (
       mode: AuthTab,
@@ -433,10 +489,10 @@ export default function App() {
           preferredSize: SizeCode;
         };
       }
-    ) => {
+    ): Promise<{ ok: boolean; needsOtp?: boolean }> => {
       if (!isSupabaseConfigured) {
         setAuthError(COPY[latestLangRef.current].authConfigMissing);
-        return;
+        return { ok: false };
       }
       setAuthBusy(true);
       setAuthError('');
@@ -445,30 +501,79 @@ export default function App() {
       try {
         if (mode === 'signin') {
           await signInWithEmailPassword(credentials.email, credentials.password);
-        } else {
-          const { needsEmailConfirmation } = await signUpWithEmailPassword(
-            credentials.email,
-            credentials.password,
-            credentials.signupPrefs?.displayName
-          );
-          if (needsEmailConfirmation) {
-            setAuthInfo(COPY[latestLangRef.current].authCheckEmailConfirm);
-          }
+          return { ok: true };
         }
+        const { needsEmailConfirmation } = await signUpWithEmailPassword(
+          credentials.email,
+          credentials.password,
+          credentials.signupPrefs?.displayName
+        );
+        if (needsEmailConfirmation) {
+          setAuthInfo(COPY[latestLangRef.current].authCheckEmailConfirm);
+          return { ok: true, needsOtp: true };
+        }
+        return { ok: true, needsOtp: false };
       } catch (err) {
-        pendingSignupPrefsRef.current = null;
         const msg = err instanceof Error ? err.message.toLowerCase() : '';
+        if (msg.includes('not confirmed') || msg.includes('confirm')) {
+          try {
+            await resendSignupOtp(credentials.email);
+          } catch {
+            // Even if resend rate-limits, allow user to enter previously received code
+          }
+          setAuthInfo(COPY[latestLangRef.current].authCheckEmailConfirm);
+          return { ok: false, needsOtp: true };
+        }
+        pendingSignupPrefsRef.current = null;
         if (msg.includes('invalid login') || msg.includes('invalid credentials')) {
           setAuthError(COPY[latestLangRef.current].authInvalidCreds);
         } else {
           setAuthError(COPY[latestLangRef.current].authGenericError);
         }
+        return { ok: false };
       } finally {
         setAuthBusy(false);
       }
     },
     []
   );
+
+  const handleVerifyOtp = useCallback(async (email: string, code: string): Promise<boolean> => {
+    if (!isSupabaseConfigured) {
+      setAuthError(COPY[latestLangRef.current].authConfigMissing);
+      return false;
+    }
+    setAuthBusy(true);
+    setAuthError('');
+    setAuthInfo('');
+    try {
+      await verifyEmailOtpCode(email, code);
+      return true;
+    } catch {
+      setAuthError(COPY[latestLangRef.current].authOtpInvalid);
+      return false;
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
+
+  const handleResendOtp = useCallback(async (email: string): Promise<boolean> => {
+    if (!isSupabaseConfigured) {
+      setAuthError(COPY[latestLangRef.current].authConfigMissing);
+      return false;
+    }
+    setAuthBusy(true);
+    setAuthError('');
+    try {
+      await resendSignupOtp(email);
+      return true;
+    } catch {
+      setAuthError(COPY[latestLangRef.current].authGenericError);
+      return false;
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
 
   const handleSaveProfile = useCallback(
     async (fields: {
@@ -551,7 +656,7 @@ export default function App() {
   const handleCloseCart = useCallback(() => setCartOpen(false), []);
   const handleOpenSignIn = useCallback(() => handleOpenAuth('signin'), [handleOpenAuth]);
   const handleCloseAuth = useCallback(() => setAuthModalOpen(false), []);
-  const handleCloseProduct = useCallback(() => setSelectedProduct(null), []);
+  const handleCloseProduct = useCallback(() => setSelectedProductId(null), []);
 
   const handleResetFilters = useCallback(() => {
     setCategory('all');
@@ -562,11 +667,11 @@ export default function App() {
 
   const hasActiveFilter = category !== 'all' || onlyWishlist || searchQuery.trim().length > 0;
   const signatureProduct = useMemo(
-    () => catalogProducts.find((p) => p.isSignature) ?? catalogProducts[0] ?? PRODUCTS[0],
-    [catalogProducts]
+    () => effectiveProducts.find((p) => p.isSignature) ?? effectiveProducts[0] ?? PRODUCTS[0],
+    [effectiveProducts]
   );
   const handleOpenSignature = useCallback(
-    () => setSelectedProduct(signatureProduct),
+    () => setSelectedProductId(signatureProduct.id),
     [signatureProduct]
   );
   const effectiveSizeHint = profile?.preferredSize;
@@ -657,7 +762,7 @@ export default function App() {
             </button>
           </div>
 
-          {/* Interactive rounded pill category filter bar (reference 1 style) + saved filter + sort */}
+          {/* Interactive rounded pill category filter bar + saved filter + sort */}
           <div className="mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div
               role="tablist"
@@ -699,11 +804,9 @@ export default function App() {
                 }`}
               >
                 <Heart
-                  className={`h-3.5 w-3.5 ${
-                    onlyWishlist
-                      ? 'fill-[#F8F6F3] text-[#F8F6F3] dark:fill-[#111316] dark:text-[#111316]'
-                      : wishlistIds.length > 0
-                      ? 'fill-[#1E1B18] text-[#1E1B18] dark:fill-[#F2EFEA] dark:text-[#F2EFEA]'
+                  className={`h-3.5 w-3.5 transition-colors ${
+                    onlyWishlist || wishlistIds.length > 0
+                      ? 'fill-[#E11D48] text-[#E11D48]'
                       : ''
                   }`}
                   strokeWidth={1.75}
@@ -758,7 +861,7 @@ export default function App() {
             </div>
           )}
 
-          {/* Product Grid: 2 columns on mobile (exact reference 1 rhythm), 3 columns on desktop */}
+          {/* Product Grid */}
           {visibleProducts.length === 0 ? (
             <div className="mt-10 flex flex-col items-center justify-center rounded-[26px] bg-[#EFECE7] dark:bg-[#15181D] dark:border dark:border-white/8 px-6 py-16 text-center">
               <p className="font-editorial text-2xl text-[#1E1B18] dark:text-[#F2EFEA]">{t.emptyTitle}</p>
@@ -783,7 +886,7 @@ export default function App() {
                   lang={lang}
                   index={index}
                   isFavorite={wishlistIds.includes(product.id)}
-                  onSelect={setSelectedProduct}
+                  onSelect={handleSelectProduct}
                   onToggleFavorite={handleToggleFavorite}
                 />
               ))}
@@ -808,7 +911,7 @@ export default function App() {
         />
       </div>
 
-      {/* Lazy-loaded modals & drawers — zero initial JS parse or hidden tree reconciliation */}
+      {/* Lazy-loaded modals & drawers */}
       <Suspense fallback={null}>
         {selectedProduct && (
           <ProductDetailModal
@@ -816,9 +919,12 @@ export default function App() {
             lang={lang}
             isFavorite={wishlistIds.includes(selectedProduct.id)}
             defaultSizeHint={effectiveSizeHint}
+            reviews={reviewsByProduct[selectedProduct.id] ?? []}
+            defaultReviewerName={profile?.displayName || user?.displayName || undefined}
             onClose={handleCloseProduct}
             onToggleFavorite={handleToggleFavorite}
             onAddToCart={handleAddToCart}
+            onSubmitReview={handleSubmitReview}
           />
         )}
 
@@ -844,9 +950,9 @@ export default function App() {
             open={searchOpen}
             lang={lang}
             query={searchQuery}
-            products={catalogProducts}
+            products={effectiveProducts}
             onQueryChange={setSearchQuery}
-            onSelectProduct={setSelectedProduct}
+            onSelectProduct={handleSelectProduct}
             onClose={handleCloseSearch}
           />
         )}
@@ -865,8 +971,9 @@ export default function App() {
             infoMessage={authInfo}
             onClose={handleCloseAuth}
             onClearError={handleClearAuthError}
-            onGoogleAuth={handleGoogleAuth}
             onEmailAuth={handleEmailAuth}
+            onVerifyOtp={handleVerifyOtp}
+            onResendOtp={handleResendOtp}
             onSaveProfile={handleSaveProfile}
             onSignOut={handleSignOut}
             onOpenOrders={handleOpenOrders}
