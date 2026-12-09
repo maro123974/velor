@@ -297,6 +297,19 @@ export function buildSafePaymentSummary(
   return undefined;
 }
 
+const ALLOWED_GOVERNORATES = new Set(['القاهرة', 'الجيزة', 'Cairo', 'Giza']);
+
+export function normalizeSupportedCity(rawCity: string | undefined, lang: Lang): string {
+  const trimmed = (rawCity ?? '').trim();
+  if (trimmed === 'القاهرة' || trimmed.toLowerCase() === 'cairo') {
+    return lang === 'ar' ? 'القاهرة' : 'Cairo';
+  }
+  if (trimmed === 'الجيزة' || trimmed.toLowerCase() === 'giza') {
+    return lang === 'ar' ? 'الجيزة' : 'Giza';
+  }
+  return '';
+}
+
 export function validateCheckoutForm(
   form: CheckoutFormData,
   lang: Lang,
@@ -322,9 +335,11 @@ export function validateCheckoutForm(
         : 'Please enter a valid phone number (10–15 digits).';
   }
 
-  if (!city) {
+  if (!city || !ALLOWED_GOVERNORATES.has(city)) {
     errors.city =
-      lang === 'ar' ? 'يرجى اختيار المحافظة أو المدينة.' : 'Please select your city.';
+      lang === 'ar'
+        ? 'يرجى اختيار المحافظة (القاهرة أو الجيزة).'
+        : 'Please select your governorate (Cairo or Giza).';
   }
 
   if (address.length < 8) {

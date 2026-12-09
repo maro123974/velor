@@ -185,6 +185,18 @@ test('validateCheckoutForm rejects empty/invalid inputs and accepts valid data',
     'en'
   );
   assert.deepEqual(ok, {});
+
+  const unsupportedCity = validateCheckoutForm(
+    {
+      fullName: 'Karim Mansour',
+      phone: '+20 101 234 5678',
+      city: 'Alexandria',
+      address: '14 Hassan Sabry St, Zamalek',
+      paymentMethod: 'cod',
+    },
+    'ar'
+  );
+  assert.ok(unsupportedCity.city);
 });
 
 test('toggleWishlistId, formatPrice (always EGP), and generateOrderNumber work cleanly', () => {

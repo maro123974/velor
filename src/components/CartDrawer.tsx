@@ -25,6 +25,7 @@ import {
   evaluatePromoCode,
   formatPrice,
   generateOrderNumber,
+  normalizeSupportedCity,
   validateCheckoutForm,
   type CartItem,
   type CheckoutErrors,
@@ -104,7 +105,9 @@ export function CartDrawer({
           ...prev,
           fullName: prev.fullName || prefillCustomer.fullName || '',
           phone: prev.phone || prefillCustomer.phone || '',
-          city: prev.city || prefillCustomer.city || '',
+          city:
+            normalizeSupportedCity(prev.city, lang) ||
+            normalizeSupportedCity(prefillCustomer.city, lang),
         }));
       }
     } else {

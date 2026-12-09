@@ -286,8 +286,8 @@ export const CATEGORIES: CategoryMeta[] = [
 ];
 
 export const EGYPT_CITIES: Record<Lang, string[]> = {
-  ar: ['القاهرة', 'الجيزة', 'الإسكندرية', 'المنصورة', 'طنطا', 'الشيخ زايد', 'التجمع الخامس', 'الساحل الشمالي', 'الغردقة'],
-  en: ['Cairo', 'Giza', 'Alexandria', 'Mansoura', 'Tanta', 'Sheikh Zayed', 'New Cairo', 'North Coast', 'Hurghada'],
+  ar: ['القاهرة', 'الجيزة'],
+  en: ['Cairo', 'Giza'],
 };
 
 export interface CustomerNote {

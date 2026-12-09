@@ -21,6 +21,7 @@ import {
 import { COPY } from '../data/translations';
 import {
   getInitials,
+  normalizeSupportedCity,
   validateMemberProfile,
   type ProfileFormErrors,
 } from '../utils/storeLogic';
@@ -126,7 +127,7 @@ export function AuthModal({
       setOtpEmail(null);
       setOtpCode('');
       setDisplayName(profile?.displayName || user.displayName || '');
-      setCity(profile?.city || '');
+      setCity(normalizeSupportedCity(profile?.city, lang));
       setPhone(profile?.phone || '');
       setPreferredSize(profile?.preferredSize || 'M');
     } else {
