@@ -216,7 +216,7 @@ export function AuthModal({
     if (!otpEmail) return;
     onClearError();
     const cleanCode = otpCode.trim().replace(/\s+/g, '');
-    if (cleanCode.length < 4) {
+    if (cleanCode.length < 6) {
       setFieldErrors({ otpCode: t.authOtpInvalid });
       return;
     }
@@ -357,16 +357,17 @@ export function AuthModal({
                         dir="ltr"
                         inputMode="numeric"
                         autoComplete="one-time-code"
-                        maxLength={12}
+                        autoFocus
+                        maxLength={8}
                         placeholder={t.authOtpPlaceholder}
                         value={otpCode}
                         onChange={(e) => {
-                          setOtpCode(e.target.value);
+                          setOtpCode(e.target.value.replace(/[^\d]/g, ''));
                           if (fieldErrors.otpCode) {
                             setFieldErrors((f) => ({ ...f, otpCode: undefined }));
                           }
                         }}
-                        className="h-12 w-full rounded-[14px] border border-[#1E1B18]/16 dark:border-white/16 bg-white dark:bg-[#1B1F25] px-4 text-center text-lg font-semibold tracking-[0.28em] tabular-nums text-[#1E1B18] dark:text-[#F2EFEA] placeholder:text-xs placeholder:font-normal placeholder:tracking-normal placeholder:text-[#918A81]"
+                        className="h-12 w-full rounded-[14px] border border-[#1E1B18]/16 dark:border-white/16 bg-white dark:bg-[#1B1F25] px-4 text-center text-lg font-semibold tracking-[0.32em] tabular-nums text-[#1E1B18] dark:text-[#F2EFEA] placeholder:text-xs placeholder:font-normal placeholder:tracking-normal placeholder:text-[#918A81]"
                       />
                       {fieldErrors.otpCode && (
                         <p role="alert" className="mt-1 text-xs text-[#A23B32] dark:text-[#F09A92]">

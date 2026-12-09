@@ -525,7 +525,9 @@ export default function App() {
           return { ok: false, needsOtp: true };
         }
         pendingSignupPrefsRef.current = null;
-        if (msg.includes('invalid login') || msg.includes('invalid credentials')) {
+        if (err instanceof Error && err.message === 'EMAIL_ALREADY_REGISTERED') {
+          setAuthError(COPY[latestLangRef.current].authEmailExists);
+        } else if (msg.includes('invalid login') || msg.includes('invalid credentials')) {
           setAuthError(COPY[latestLangRef.current].authInvalidCreds);
         } else {
           setAuthError(COPY[latestLangRef.current].authGenericError);
@@ -548,6 +550,7 @@ export default function App() {
     setAuthInfo('');
     try {
       await verifyEmailOtpCode(email, code);
+      setAuthModalOpen(false);
       return true;
     } catch {
       setAuthError(COPY[latestLangRef.current].authOtpInvalid);

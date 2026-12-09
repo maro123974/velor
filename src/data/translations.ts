@@ -50,6 +50,7 @@ export const COPY: Record<
     authEmailRequired: string;
     authPasswordMin: string;
     authCheckEmailConfirm: string;
+    authEmailExists: string;
     authInvalidCreds: string;
     authConfigMissing: string;
     authOtpTitle: string;
@@ -225,13 +226,14 @@ export const COPY: Record<
     authEmailSignUpBtn: 'إنشاء حساب وإرسال الكود',
     authEmailRequired: 'يرجى إدخال بريد إلكتروني صحيح.',
     authPasswordMin: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.',
-    authCheckEmailConfirm: 'تم إرسال كود التأكيد إلى بريدك الإلكتروني. أدخله بالأسفل لتسجيل الدخول تلقائياً.',
+    authCheckEmailConfirm: 'تم إرسال كود التأكيد المكون من 6 أرقام إلى بريدك الإلكتروني. أدخله بالأسفل لتسجيل الدخول مباشرة.',
+    authEmailExists: 'هذا البريد الإلكتروني مسجّل بالفعل. يمكنك تسجيل الدخول مباشرة.',
     authInvalidCreds: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
     authConfigMissing: 'يرجى إعداد مفاتيح Supabase (VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY) لتفعيل تسجيل الدخول.',
     authOtpTitle: 'تأكيد البريد الإلكتروني',
-    authOtpSubtitle: (email) => `أدخل كود التحقق المرسل إلى ${email} لتأكيد حسابك وتسجيل الدخول تلقائياً.`,
-    authOtpCodeLabel: 'كود التحقق',
-    authOtpPlaceholder: 'أدخل الكود المكون من 6 أو 8 أرقام',
+    authOtpSubtitle: (email) => `أدخل كود التحقق المكون من 6 أرقام المرسل إلى ${email} لتسجيل الدخول تلقائياً.`,
+    authOtpCodeLabel: 'كود التحقق (6 أرقام)',
+    authOtpPlaceholder: 'أدخل الكود المكون من 6 أرقام',
     authOtpVerifyBtn: 'تأكيد الكود والدخول',
     authOtpResendBtn: 'إعادة إرسال الكود',
     authOtpResentSuccess: 'تم إعادة إرسال الكود إلى بريدك الإلكتروني.',
@@ -425,13 +427,14 @@ export const COPY: Record<
     authEmailSignUpBtn: 'Create Account & Send Code',
     authEmailRequired: 'Please enter a valid email address.',
     authPasswordMin: 'Password must be at least 6 characters.',
-    authCheckEmailConfirm: 'Verification code sent! Enter the code from your email below to sign in automatically.',
+    authCheckEmailConfirm: 'A 6-digit verification code has been sent to your email. Enter it below to sign in right away.',
+    authEmailExists: 'This email is already registered. Please sign in instead.',
     authInvalidCreds: 'Invalid email or password.',
     authConfigMissing: 'Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable sign-in.',
     authOtpTitle: 'Verify Your Email',
-    authOtpSubtitle: (email) => `Enter the verification code sent to ${email} to confirm your account and sign in automatically.`,
-    authOtpCodeLabel: 'Verification Code',
-    authOtpPlaceholder: 'Enter 6- or 8-digit code',
+    authOtpSubtitle: (email) => `Enter the 6-digit verification code sent to ${email} to sign in automatically.`,
+    authOtpCodeLabel: '6-Digit Verification Code',
+    authOtpPlaceholder: 'Enter 6-digit code',
     authOtpVerifyBtn: 'Verify & Sign In',
     authOtpResendBtn: 'Resend Code',
     authOtpResentSuccess: 'A fresh verification code has been sent to your email.',

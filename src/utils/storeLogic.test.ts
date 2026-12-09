@@ -207,8 +207,14 @@ test('validateCheckoutForm enforces Vodafone Cash payment inputs safely', () => 
   );
 });
 
-test('applyProductRatings updates displayed rating and reviewCount dynamically from reviews', () => {
-  const updated = applyProductRatings([PRODUCTS[0]], {
+test('catalog ratings follow 4.0-4.5 (8-13 reviews) with one 3.5/6 exception and update bidirectionally', () => {
+  const exception = PRODUCTS.filter((p) => p.rating === 3.5 && p.reviewCount === 6);
+  const regular = PRODUCTS.filter((p) => p.id !== exception[0]?.id);
+  assert.equal(exception.length, 1);
+  assert.ok(regular.every((p) => p.rating >= 4.0 && p.rating <= 4.5));
+  assert.ok(regular.every((p) => p.reviewCount >= 8 && p.reviewCount <= 13));
+
+  const lowerUpdate = applyProductRatings([PRODUCTS[0]], {
     [PRODUCTS[0].id]: [
       {
         id: 'r-1',
@@ -219,8 +225,22 @@ test('applyProductRatings updates displayed rating and reviewCount dynamically f
       },
     ],
   });
-  assert.equal(updated[0].reviewCount, PRODUCTS[0].reviewCount + 1);
-  assert.ok(updated[0].rating < PRODUCTS[0].rating);
+  assert.equal(lowerUpdate[0].reviewCount, PRODUCTS[0].reviewCount + 1);
+  assert.ok(lowerUpdate[0].rating < PRODUCTS[0].rating);
+
+  const higherUpdate = applyProductRatings([exception[0]], {
+    [exception[0].id]: [
+      {
+        id: 'r-2',
+        productId: exception[0].id,
+        reviewerName: 'Nour',
+        stars: 5,
+        createdAt: '2026-12-08T00:00:00Z',
+      },
+    ],
+  });
+  assert.equal(higherUpdate[0].reviewCount, 7);
+  assert.ok(higherUpdate[0].rating > 3.5);
 });
 
 test('validateMemberProfile enforces optional vs required names and phone bounds', () => {

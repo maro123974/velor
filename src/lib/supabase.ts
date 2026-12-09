@@ -207,8 +207,8 @@ function mapProductRow(row: Record<string, unknown>): AdminProduct {
     categories: normalizeCategories(row.categories),
     priceEgp,
     priceUsd,
-    rating: Number.isFinite(Number(row.rating)) ? Number(row.rating) : 4.9,
-    reviewCount: Number.isFinite(Number(row.review_count)) ? Number(row.review_count) : 0,
+    rating: Number.isFinite(Number(row.rating)) ? Number(row.rating) : 4.5,
+    reviewCount: Number.isFinite(Number(row.review_count)) ? Number(row.review_count) : 8,
     image: String(row.image || '/assets/catalog/ivory-pleated.webp'),
     imagePosition: String(row.image_position || 'object-center'),
     isNew: Boolean(row.is_new),
@@ -375,14 +375,23 @@ export async function signUpWithEmailPassword(
   if (!supabase) {
     throw new Error('SUPABASE_NOT_CONFIGURED');
   }
+  const emailRedirectTo =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : undefined;
+
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
     password,
     options: {
+      emailRedirectTo,
       data: displayName?.trim() ? { full_name: displayName.trim() } : undefined,
     },
   });
   if (error) throw error;
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    throw new Error('EMAIL_ALREADY_REGISTERED');
+  }
   return {
     user: mapSupabaseUser(data.user),
     needsEmailConfirmation: !data.session,
@@ -397,7 +406,7 @@ export async function verifyEmailOtpCode(
     throw new Error('SUPABASE_NOT_CONFIGURED');
   }
   const cleanEmail = email.trim();
-  const cleanToken = token.trim();
+  const cleanToken = token.replace(/\s+/g, '').trim();
 
   const signupAttempt = await supabase.auth.verifyOtp({
     email: cleanEmail,
