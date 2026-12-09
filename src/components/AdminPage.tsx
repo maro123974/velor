@@ -68,7 +68,7 @@ const CATALOG_IMAGE_PRESETS = [
   { label: 'Ivory Pleated', path: '/assets/catalog/ivory-pleated.webp' },
   { label: 'Obsidian Drape', path: '/assets/catalog/obsidian-drape.webp' },
   { label: 'Sahara Sand', path: '/assets/catalog/sand-linen.webp' },
-  { label: 'Slate Cargo', path: '/assets/catalog/slate-cargo.webp' },
+  { label: 'Slate Relaxed', path: '/assets/catalog/slate-cargo.webp' },
   { label: 'Espresso Knit', path: '/assets/catalog/espresso-knit.webp' },
   { label: 'Coastal Limestone', path: '/assets/catalog/hero-limestone.webp' },
 ];

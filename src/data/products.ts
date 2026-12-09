@@ -1,6 +1,6 @@
 export type Lang = 'ar' | 'en';
 
-export type CategoryId = 'all' | 'new' | 'classic' | 'cargo' | 'oversized';
+export type CategoryId = 'all' | 'new' | 'classic' | 'wide-leg' | 'relaxed-fit' | 'oversized';
 
 export type SizeCode = 'XS' | 'S' | 'M' | 'L' | 'XL';
 
@@ -62,7 +62,7 @@ export const PRODUCTS: Product[] = [
       ar: 'واسع من الأعلى · ضيق خفيف عند الكاحل',
       en: 'Relaxed high waist · Gentle ankle taper',
     },
-    categories: ['new', 'classic'],
+    categories: ['new', 'classic', 'relaxed-fit'],
     priceEgp: 650,
     priceUsd: 13,
     rating: 4.5,
@@ -101,7 +101,7 @@ export const PRODUCTS: Product[] = [
       ar: 'قصّة مريحة · أسورة كاحل محكمة',
       en: 'Relaxed-rise taper · Structured cuff',
     },
-    categories: ['classic', 'oversized'],
+    categories: ['classic', 'relaxed-fit', 'oversized'],
     priceEgp: 650,
     priceUsd: 13,
     rating: 4.4,
@@ -138,7 +138,7 @@ export const PRODUCTS: Product[] = [
       ar: 'واسع بالكامل · خصر مطاطي برباط',
       en: 'Full wide-leg drape · Elastic drawcord',
     },
-    categories: ['new', 'oversized'],
+    categories: ['new', 'wide-leg', 'oversized'],
     priceEgp: 650,
     priceUsd: 13,
     rating: 4.2,
@@ -156,28 +156,28 @@ export const PRODUCTS: Product[] = [
   },
   {
     id: 'vlr-04',
-    slug: 'slate-architectural-cargo-pants',
+    slug: 'slate-architectural-relaxed-pants',
     name: {
-      ar: 'بنطلون سليت كارجو معماري',
-      en: 'Slate Architectural Cargo Pants',
+      ar: 'بنطلون سليت ريلاكسد معماري',
+      en: 'Slate Architectural Relaxed Pants',
     },
     subtitle: {
       ar: 'تويل قطني · أزرق رمادي',
       en: 'Matte Cotton Twill · Velor Slate',
     },
     description: {
-      ar: 'مستوحى من درجة شعار VELOR المميزة، بجيوب جانبية مسطّحة مخفية وحزام كاحل قابل للتعديل يمنحك توازناً بين العملية والبساطة.',
-      en: 'Dyed in VELOR’s signature slate-blue tone. Flush minimalist side pockets and an adjustable ankle tab unite utility with quiet luxury.',
+      ar: 'مستوحى من درجة شعار VELOR المميزة، بجيوب جانبية مسطّحة مخفية وحزام كاحل قابل للتعديل يمنحك توازناً بين الراحة والبساطة.',
+      en: 'Dyed in VELOR’s signature slate-blue tone. Flush minimalist side pockets and an adjustable ankle tab unite relaxed ease with quiet luxury.',
     },
     fabricSpec: {
       ar: 'تويل قطني مطفي معالج · 340 جرام',
       en: 'Brushed Matte Cotton Twill · 340 GSM',
     },
     fitType: {
-      ar: 'كارجو بالون عصري · كاحل قابل للتضييق',
-      en: 'Balloon taper · Adjustable ankle tab',
+      ar: 'ريلاكسد فيت عصري · كاحل قابل للتضييق',
+      en: 'Relaxed balloon taper · Adjustable ankle tab',
     },
-    categories: ['new', 'cargo'],
+    categories: ['new', 'relaxed-fit'],
     priceEgp: 650,
     priceUsd: 13,
     rating: 3.5,
@@ -216,7 +216,7 @@ export const PRODUCTS: Product[] = [
       ar: 'أوفر سايز مريح · أسورة مرنة ناعمة',
       en: 'Oversized relaxed · Soft elastic cuff',
     },
-    categories: ['oversized', 'classic'],
+    categories: ['oversized', 'classic', 'wide-leg'],
     priceEgp: 650,
     priceUsd: 13,
     rating: 4.0,
@@ -253,7 +253,7 @@ export const PRODUCTS: Product[] = [
       ar: 'قصّة بالون مستقيمة · خصر كلاسيك',
       en: 'Sculpted wide taper · Tailored waistband',
     },
-    categories: ['new', 'oversized'],
+    categories: ['new', 'wide-leg', 'relaxed-fit', 'oversized'],
     priceEgp: 650,
     priceUsd: 13,
     rating: 4.5,
@@ -280,7 +280,8 @@ export const CATEGORIES: CategoryMeta[] = [
   { id: 'all', label: { ar: 'الكل', en: 'All' } },
   { id: 'new', label: { ar: 'وصل حديثاً', en: 'New In' } },
   { id: 'classic', label: { ar: 'كلاسيك', en: 'Classic' } },
-  { id: 'cargo', label: { ar: 'كارجو', en: 'Cargo' } },
+  { id: 'wide-leg', label: { ar: 'وايد ليج', en: 'Wide Leg' } },
+  { id: 'relaxed-fit', label: { ar: 'ريلاكسد فيت', en: 'Relaxed Fit' } },
   { id: 'oversized', label: { ar: 'أوفر سايز', en: 'Oversized' } },
 ];
 
@@ -323,9 +324,9 @@ export const CUSTOMER_NOTES: CustomerNote[] = [
     name: { ar: 'يوسف الشافعي', en: 'Youssef El-Shafei' },
     location: { ar: 'التجمع الخامس، القاهرة', en: 'New Cairo, Egypt' },
     quote: {
-      ar: 'درجة السليت الكارجو مختلفة وشيك جداً، والجيوب المخفية خلت شكله أنضف بكتير من الكارجو التقليدي. التوصيل وصل في يومين.',
-      en: 'The slate-blue twill reads much cleaner than bulky cargo pants thanks to the flush side pockets. Arrived in Cairo within 48 hours.',
+      ar: 'درجة السليت المعماري مختلفة وشيك جداً، والجيوب المخفية وقصّة الريلاكسد فيت خلت شكله أنضف بكتير. التوصيل وصل في يومين.',
+      en: 'The slate-blue twill reads effortlessly clean thanks to the flush side pockets and relaxed silhouette. Arrived in Cairo within 48 hours.',
     },
-    item: { ar: 'بنطلون سليت كارجو', en: 'Slate Cargo Pants' },
+    item: { ar: 'بنطلون سليت ريلاكسد', en: 'Slate Relaxed Pants' },
   },
 ];

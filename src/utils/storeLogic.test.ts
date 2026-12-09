@@ -31,11 +31,27 @@ test('filterAndSortProducts filters by category, query, and wishlist', () => {
 
   const arabicSearch = filterAndSortProducts(PRODUCTS, {
     category: 'all',
-    query: 'كارجو',
+    query: 'سليت',
     sortBy: 'featured',
   });
   assert.equal(arabicSearch.length, 1);
   assert.equal(arabicSearch[0].id, 'vlr-04');
+
+  const wideLeg = filterAndSortProducts(PRODUCTS, {
+    category: 'wide-leg',
+    query: '',
+    sortBy: 'featured',
+  });
+  assert.ok(wideLeg.length >= 2);
+  assert.ok(wideLeg.every((p) => p.categories.includes('wide-leg')));
+
+  const relaxedFit = filterAndSortProducts(PRODUCTS, {
+    category: 'relaxed-fit',
+    query: '',
+    sortBy: 'featured',
+  });
+  assert.ok(relaxedFit.length >= 2);
+  assert.ok(relaxedFit.every((p) => p.categories.includes('relaxed-fit')));
 
   const savedOnly = filterAndSortProducts(PRODUCTS, {
     category: 'all',

@@ -67,7 +67,8 @@ export interface AdminOrderRecord extends OrderRecord {
 const VALID_CATEGORIES = new Set<Exclude<CategoryId, 'all'>>([
   'new',
   'classic',
-  'cargo',
+  'wide-leg',
+  'relaxed-fit',
   'oversized',
 ]);
 const VALID_SIZES = new Set<SizeCode>(ALL_SIZES);
@@ -135,11 +136,12 @@ function sanitizeOrderStatus(raw: unknown): OrderStatus {
 
 function normalizeCategories(raw: unknown): Exclude<CategoryId, 'all'>[] {
   if (!Array.isArray(raw)) return ['new'];
-  const filtered = raw.filter(
+  const mapped = raw.map((c) => (c === 'cargo' ? 'relaxed-fit' : c));
+  const filtered = mapped.filter(
     (c): c is Exclude<CategoryId, 'all'> =>
       typeof c === 'string' && VALID_CATEGORIES.has(c as Exclude<CategoryId, 'all'>)
   );
-  return filtered.length > 0 ? filtered : ['new'];
+  return filtered.length > 0 ? Array.from(new Set(filtered)) : ['new'];
 }
 
 function normalizeSizes(raw: unknown): SizeCode[] {
