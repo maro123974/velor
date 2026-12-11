@@ -8,7 +8,14 @@ import {
   type ProductColor,
   type SizeCode,
 } from '../data/products';
-import type { CartItem, OrderRecord, PaymentMethod, ProductReview } from '../utils/storeLogic';
+import {
+  normalizePhoneDigits,
+  normalizePhoneNumber,
+  type CartItem,
+  type OrderRecord,
+  type PaymentMethod,
+  type ProductReview,
+} from '../utils/storeLogic';
 
 export type ThemeMode = 'light' | 'dark';
 export type OrderStatus = 'preparing' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
@@ -342,8 +349,28 @@ export function subscribeToAuth(callback: (user: AuthUser | null) => void): () =
     return () => {};
   }
 
-  void supabase.auth.getSession().then(({ data }) => {
-    callback(mapSupabaseUser(data.session?.user));
+  void supabase.auth.getSession().then(async ({ data }) => {
+    if (!data.session) {
+      callback(null);
+      return;
+    }
+    try {
+      const { data: userCheck, error } = await supabase.auth.getUser();
+      if (
+        error &&
+        (error.status === 401 ||
+          error.status === 403 ||
+          error.message.toLowerCase().includes('user from sub claim') ||
+          error.message.toLowerCase().includes('user not found'))
+      ) {
+        await supabase.auth.signOut().catch(() => {});
+        callback(null);
+        return;
+      }
+      callback(mapSupabaseUser(userCheck?.user ?? data.session.user));
+    } catch {
+      callback(mapSupabaseUser(data.session.user));
+    }
   });
 
   const {
@@ -355,6 +382,34 @@ export function subscribeToAuth(callback: (user: AuthUser | null) => void): () =
   return () => {
     subscription.unsubscribe();
   };
+}
+
+export async function checkPhoneAvailable(phone: string): Promise<boolean> {
+  const normalized = normalizePhoneDigits(phone);
+  if (!supabase || !normalized) return true;
+  try {
+    const { data, error } = await supabase.rpc('is_phone_registered', {
+      p_phone: normalized,
+    });
+    if (error) return true;
+    return data !== true;
+  } catch {
+    return true;
+  }
+}
+
+export async function checkFirstOrderPromoEligible(phone: string): Promise<boolean> {
+  if (!supabase) return true;
+  const normalized = normalizePhoneDigits(phone);
+  try {
+    const { data, error } = await supabase.rpc('can_use_first_order_promo', {
+      p_phone: normalized,
+    });
+    if (error) return true;
+    return data !== false;
+  } catch {
+    return true;
+  }
 }
 
 export async function signInWithEmailPassword(email: string, password: string): Promise<AuthUser | null> {
@@ -372,7 +427,12 @@ export async function signInWithEmailPassword(email: string, password: string): 
 export async function signUpWithEmailPassword(
   email: string,
   password: string,
-  displayName?: string
+  signupPrefs?: {
+    displayName?: string;
+    city?: string;
+    phone?: string;
+    preferredSize?: SizeCode;
+  }
 ): Promise<{ user: AuthUser | null; needsEmailConfirmation: boolean }> {
   if (!supabase) {
     throw new Error('SUPABASE_NOT_CONFIGURED');
@@ -382,15 +442,40 @@ export async function signUpWithEmailPassword(
       ? window.location.origin
       : undefined;
 
+  const normalizedPhone = signupPrefs?.phone ? normalizePhoneNumber(signupPrefs.phone) : '';
+  const metadata: Record<string, string> = {};
+  if (signupPrefs?.displayName?.trim()) {
+    metadata.full_name = signupPrefs.displayName.trim();
+  }
+  if (normalizedPhone) {
+    metadata.phone = normalizedPhone;
+  }
+  if (signupPrefs?.city?.trim()) {
+    metadata.city = signupPrefs.city.trim();
+  }
+  if (signupPrefs?.preferredSize) {
+    metadata.preferred_size = signupPrefs.preferredSize;
+  }
+
   const { data, error } = await supabase.auth.signUp({
     email: email.trim(),
     password,
     options: {
       emailRedirectTo,
-      data: displayName?.trim() ? { full_name: displayName.trim() } : undefined,
+      data: Object.keys(metadata).length > 0 ? metadata : undefined,
     },
   });
-  if (error) throw error;
+  if (error) {
+    const lower = error.message.toLowerCase();
+    if (
+      lower.includes('phone_already_registered') ||
+      lower.includes('profiles_phone_normalized') ||
+      lower.includes('database error saving new user')
+    ) {
+      throw new Error('PHONE_ALREADY_REGISTERED');
+    }
+    throw error;
+  }
   if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
     throw new Error('EMAIL_ALREADY_REGISTERED');
   }
@@ -665,6 +750,9 @@ export async function saveOrderToSupabase(
 
   if (error) {
     console.error('Supabase order insert error:', error.message);
+    if (error.message.includes('FIRST_ORDER_PROMO_ALREADY_USED')) {
+      throw new Error('FIRST_ORDER_PROMO_ALREADY_USED');
+    }
     throw error;
   }
 }
@@ -733,13 +821,16 @@ export async function ensureUserProfile(
     defaults.displayName || user.displayName || user.email?.split('@')[0] || 'VELOR Member',
     80
   );
+  const normalizedDefaultPhone = defaults.phone
+    ? normalizePhoneNumber(defaults.phone) || clampString(defaults.phone, 24)
+    : '';
   const fallbackDoc: UserProfileDoc = {
     ownerId: user.uid,
     displayName: fallbackName || 'VELOR Member',
     email: clampString(user.email, 160),
     photoUrl: clampString(user.photoURL, 500),
     city: clampString(defaults.city, 60),
-    phone: clampString(defaults.phone, 24),
+    phone: normalizedDefaultPhone,
     preferredSize: sanitizeSize(defaults.preferredSize || 'M'),
     wishlistIds: sanitizeWishlistIds(defaults.wishlistIds ?? []),
     theme: defaults.theme,
@@ -765,7 +856,7 @@ export async function ensureUserProfile(
       const shouldUpdate =
         Boolean(defaults.displayName && defaults.displayName.trim().length >= 2) ||
         Boolean(defaults.city && defaults.city.trim()) ||
-        Boolean(defaults.phone && defaults.phone.trim()) ||
+        Boolean(normalizedDefaultPhone) ||
         mergedWishlist.length !== ((existing.wishlist_ids as string[] | null) ?? []).length;
 
       const resolvedName = clampString(
@@ -775,7 +866,11 @@ export async function ensureUserProfile(
         80
       );
       const resolvedCity = clampString(defaults.city || String(existing.city ?? ''), 60);
-      const resolvedPhone = clampString(defaults.phone || String(existing.phone ?? ''), 24);
+      const existingPhone = String(existing.phone ?? '');
+      const resolvedPhone = clampString(
+        normalizedDefaultPhone || (existingPhone ? normalizePhoneNumber(existingPhone) || existingPhone : ''),
+        24
+      );
       const resolvedSize = sanitizeSize(defaults.preferredSize || String(existing.preferred_size ?? 'M'));
       const resolvedPhoto = clampString(user.photoURL ?? String(existing.photo_url ?? ''), 500);
 
@@ -840,6 +935,9 @@ export async function updateUserProfileFields(
   }
 ): Promise<void> {
   if (!supabase) return;
+  const normalizedPhone = fields.phone.trim()
+    ? normalizePhoneNumber(fields.phone) || clampString(fields.phone, 24)
+    : '';
   const { error } = await supabase
     .from('profiles')
     .upsert(
@@ -848,13 +946,18 @@ export async function updateUserProfileFields(
         display_name: clampString(fields.displayName, 80) || 'VELOR Member',
         photo_url: clampString(fields.photoUrl, 500),
         city: clampString(fields.city, 60),
-        phone: clampString(fields.phone, 24),
+        phone: normalizedPhone,
         preferred_size: sanitizeSize(fields.preferredSize),
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'id' }
     );
-  if (error) throw error;
+  if (error) {
+    if (error.code === '23505' || error.message.toLowerCase().includes('phone')) {
+      throw new Error('PHONE_ALREADY_REGISTERED');
+    }
+    throw error;
+  }
 }
 
 export async function syncUserWishlist(userId: string, wishlistIds: string[]): Promise<void> {

@@ -181,7 +181,7 @@ export function AuthModal({
   const handleSignUpSubmit = async (e: FormEvent) => {
     e.preventDefault();
     onClearError();
-    const profileErrs = validateMemberProfile({ displayName, phone }, lang, false);
+    const profileErrs = validateMemberProfile({ displayName, phone }, lang, false, true);
     const errs: AuthFormErrors = { ...profileErrs };
     const cleanEmail = email.trim();
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
@@ -240,7 +240,7 @@ export function AuthModal({
 
   const handleProfileSave = async (e: FormEvent) => {
     e.preventDefault();
-    const errs = validateMemberProfile({ displayName, phone }, lang, true);
+    const errs = validateMemberProfile({ displayName, phone }, lang, true, true);
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) return;
     const ok = await onSaveProfile({
@@ -691,8 +691,9 @@ export function AuthModal({
                               id="signup-phone"
                               type="tel"
                               dir="ltr"
+                              required
                               maxLength={24}
-                              placeholder="+20 10..."
+                              placeholder="+20 100 000 0000"
                               value={phone}
                               onChange={(e) => {
                                 setPhone(e.target.value);
@@ -885,7 +886,9 @@ export function AuthModal({
                         id="profile-phone"
                         type="tel"
                         dir="ltr"
+                        required
                         maxLength={24}
+                        placeholder="+20 100 000 0000"
                         value={phone}
                         onChange={(e) => {
                           setPhone(e.target.value);

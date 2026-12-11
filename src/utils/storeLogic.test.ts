@@ -12,6 +12,8 @@ import {
   generateOrderNumber,
   getInitials,
   getIntroChapterIndex,
+  normalizePhoneDigits,
+  normalizePhoneNumber,
   recommendSize,
   removeFromCart,
   toggleWishlistId,
@@ -144,7 +146,7 @@ test('calculateCartTotals enforces flat 95 EGP shipping with no free-shipping un
 
   // Even 5 items (3,250 EGP) still charges flat 95 EGP shipping — no complimentary shipping
   const fiveItems = updateCartQuantity(single, single[0].key, 4);
-  const discounted = calculateCartTotals(fiveItems, 'velor10');
+  const discounted = calculateCartTotals(fiveItems, 'welcome10');
   assert.equal(discounted.subtotalEgp, 3250);
   assert.equal(discounted.freeShippingUnlocked, false);
   assert.equal(discounted.shippingEgp, 95);
@@ -152,7 +154,19 @@ test('calculateCartTotals enforces flat 95 EGP shipping with no free-shipping un
   assert.equal(discounted.discountEgp, 325);
   assert.equal(discounted.totalEgp, 3020);
 
-  assert.equal(evaluatePromoCode('WELCOME15').discountPercent, 15);
+  // Repeat order cannot use WELCOME10
+  const repeatOrder = calculateCartTotals(fiveItems, 'welcome10', true);
+  assert.equal(repeatOrder.discountPercent, 0);
+  assert.equal(repeatOrder.discountEgp, 0);
+  assert.equal(repeatOrder.totalEgp, 3345);
+
+  const blockedFirstOrder = evaluatePromoCode('welcome10', { hasPriorOrder: true });
+  assert.equal(blockedFirstOrder.valid, false);
+  assert.equal(blockedFirstOrder.reason, 'first_order_only');
+
+  assert.equal(evaluatePromoCode('WELCOME10').discountPercent, 10);
+  assert.equal(evaluatePromoCode('VELOR10').valid, false);
+  assert.equal(evaluatePromoCode('WELCOME15').valid, false);
   assert.equal(evaluatePromoCode('BADCODE').valid, false);
 });
 
@@ -294,6 +308,15 @@ test('validateMemberProfile enforces optional vs required names and phone bounds
     validateMemberProfile({ displayName: 'Omar Hassan', phone: '+20 101 234 5678' }, 'ar', true),
     {}
   );
+
+  const missingRequiredPhone = validateMemberProfile({ displayName: 'Omar', phone: '' }, 'ar', false, true);
+  assert.ok(missingRequiredPhone.phone);
+
+  assert.equal(normalizePhoneDigits('010 1234 5678'), '201012345678');
+  assert.equal(normalizePhoneDigits('+201012345678'), '201012345678');
+  assert.equal(normalizePhoneDigits('00201012345678'), '201012345678');
+  assert.equal(normalizePhoneDigits('+20 010 1234 5678'), '201012345678');
+  assert.equal(normalizePhoneNumber('010 1234 5678'), '+201012345678');
 });
 
 test('getInitials handles full names, single tokens, and empty input', () => {

@@ -51,6 +51,8 @@ export const COPY: Record<
     authPasswordMin: string;
     authCheckEmailConfirm: string;
     authEmailExists: string;
+    authPhoneRequired: string;
+    authPhoneExists: string;
     authInvalidCreds: string;
     authConfigMissing: string;
     authOtpTitle: string;
@@ -131,6 +133,8 @@ export const COPY: Record<
     promoRemove: string;
     promoHint: string;
     promoInvalid: string;
+    promoFirstOrderOnly: string;
+    promoFirstOrderRemoved: string;
     promoApplied: (code: string, pct: number) => string;
     subtotal: string;
     shipping: string;
@@ -228,6 +232,8 @@ export const COPY: Record<
     authPasswordMin: 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.',
     authCheckEmailConfirm: 'تم إرسال كود التأكيد المكون من 6 أرقام إلى بريدك الإلكتروني. أدخله بالأسفل لتسجيل الدخول مباشرة.',
     authEmailExists: 'هذا البريد الإلكتروني مسجّل بالفعل. يمكنك تسجيل الدخول مباشرة.',
+    authPhoneRequired: 'يرجى إدخال رقم موبايل صحيح (10 إلى 15 رقماً).',
+    authPhoneExists: 'رقم الموبايل هذا مسجّل بالفعل في حساب آخر. لا يمكن إنشاء أكثر من حساب بنفس الرقم.',
     authInvalidCreds: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
     authConfigMissing: 'يرجى إعداد مفاتيح Supabase (VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY) لتفعيل تسجيل الدخول.',
     authOtpTitle: 'تأكيد البريد الإلكتروني',
@@ -322,11 +328,13 @@ export const COPY: Record<
     bagEmptyTitle: 'حقيبتك فارغة حالياً',
     bagEmptySubtitle: 'أضف قطعتك المفضلة من بناطيل VELOR لبدء الطلب.',
     bagBrowseCta: 'تصفح المجموعة',
-    promoPlaceholder: 'كود الخصم (جرّب VELOR10)',
+    promoPlaceholder: 'كود الخصم (جرّب WELCOME10)',
     promoApply: 'تطبيق',
     promoRemove: 'إزالة',
-    promoHint: 'كود الترحيب: VELOR10 لخصم 10%',
-    promoInvalid: 'كود الخصم غير صحيح. جرّب VELOR10 أو WELCOME15.',
+    promoHint: 'كود الطلب الأول: WELCOME10 لخصم 10%',
+    promoInvalid: 'كود الخصم غير صحيح. استخدم WELCOME10 للطلب الأول.',
+    promoFirstOrderOnly: 'كود الخصم WELCOME10 متاح للطلب الأول فقط.',
+    promoFirstOrderRemoved: 'كود WELCOME10 متاح للطلب الأول فقط، لذلك تم إزالة الخصم من هذا الطلب. راجع الإجمالي ثم أعد التأكيد.',
     promoApplied: (code, pct) => `تم تفعيل ${code} — خصم ${pct}%`,
     subtotal: 'المجموع الفرعي',
     shipping: 'الشحن',
@@ -429,6 +437,8 @@ export const COPY: Record<
     authPasswordMin: 'Password must be at least 6 characters.',
     authCheckEmailConfirm: 'A 6-digit verification code has been sent to your email. Enter it below to sign in right away.',
     authEmailExists: 'This email is already registered. Please sign in instead.',
+    authPhoneRequired: 'Please enter a valid phone number (10–15 digits).',
+    authPhoneExists: 'This phone number is already linked to another account. Only one account is allowed per phone number.',
     authInvalidCreds: 'Invalid email or password.',
     authConfigMissing: 'Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to enable sign-in.',
     authOtpTitle: 'Verify Your Email',
@@ -523,11 +533,13 @@ export const COPY: Record<
     bagEmptyTitle: 'Your bag is empty',
     bagEmptySubtitle: 'Add a pair of VELOR pants to begin checkout.',
     bagBrowseCta: 'Browse Collection',
-    promoPlaceholder: 'Promo code (try VELOR10)',
+    promoPlaceholder: 'Promo code (try WELCOME10)',
     promoApply: 'Apply',
     promoRemove: 'Remove',
-    promoHint: 'Use VELOR10 for 10% off your first order',
-    promoInvalid: 'Invalid code. Try VELOR10 or WELCOME15.',
+    promoHint: 'First-order code: WELCOME10 for 10% off',
+    promoInvalid: 'Invalid code. Use WELCOME10 on your first order.',
+    promoFirstOrderOnly: 'The WELCOME10 code is valid for your first order only.',
+    promoFirstOrderRemoved: 'WELCOME10 is for first-time orders only, so the discount has been removed. Please review the total and confirm.',
     promoApplied: (code, pct) => `${code} active — ${pct}% off`,
     subtotal: 'Subtotal',
     shipping: 'Shipping',

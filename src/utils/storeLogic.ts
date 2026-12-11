@@ -19,6 +19,7 @@ export interface PromoResult {
   code: string;
   discountPercent: number;
   valid: boolean;
+  reason?: 'invalid' | 'first_order_only';
 }
 
 export interface CartTotals {
@@ -87,24 +88,29 @@ export const SHIPPING_FEE_EGP = 95;
 export const SHIPPING_FEE_USD = 2;
 
 const PROMO_CODES: Record<string, number> = {
-  VELOR10: 10,
-  WELCOME15: 15,
+  WELCOME10: 10,
 };
 
 export function makeCartItemKey(productId: string, size: SizeCode, colorId: string): string {
   return `${productId}__${size}__${colorId}`;
 }
 
-export function evaluatePromoCode(rawCode: string): PromoResult {
+export function evaluatePromoCode(
+  rawCode: string,
+  options?: { hasPriorOrder?: boolean }
+): PromoResult {
   const normalized = rawCode.trim().toUpperCase();
   if (!normalized) {
-    return { code: '', discountPercent: 0, valid: false };
+    return { code: '', discountPercent: 0, valid: false, reason: 'invalid' };
   }
   const discountPercent = PROMO_CODES[normalized];
-  if (discountPercent) {
-    return { code: normalized, discountPercent, valid: true };
+  if (!discountPercent) {
+    return { code: normalized, discountPercent: 0, valid: false, reason: 'invalid' };
   }
-  return { code: normalized, discountPercent: 0, valid: false };
+  if (options?.hasPriorOrder) {
+    return { code: normalized, discountPercent: 0, valid: false, reason: 'first_order_only' };
+  }
+  return { code: normalized, discountPercent, valid: true };
 }
 
 export function filterAndSortProducts(
@@ -226,12 +232,18 @@ export function removeFromCart(items: CartItem[], key: string): CartItem[] {
   return items.filter((item) => item.key !== key);
 }
 
-export function calculateCartTotals(items: CartItem[], promoCode: string | null): CartTotals {
+export function calculateCartTotals(
+  items: CartItem[],
+  promoCode: string | null,
+  hasPriorOrder = false
+): CartTotals {
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotalEgp = items.reduce((sum, item) => sum + item.unitPriceEgp * item.quantity, 0);
   const subtotalUsd = items.reduce((sum, item) => sum + item.unitPriceUsd * item.quantity, 0);
 
-  const promo = promoCode ? evaluatePromoCode(promoCode) : { valid: false, discountPercent: 0, code: '' };
+  const promo = promoCode
+    ? evaluatePromoCode(promoCode, { hasPriorOrder })
+    : { valid: false, discountPercent: 0, code: '' };
   const discountPercent = promo.valid ? promo.discountPercent : 0;
   const discountEgp = Math.round((subtotalEgp * discountPercent) / 100);
   const discountUsd = Math.round(((subtotalUsd * discountPercent) / 100) * 100) / 100;
@@ -392,10 +404,31 @@ export interface ProfileFormErrors {
   phone?: string;
 }
 
+export function normalizePhoneDigits(rawPhone: string | undefined): string {
+  const digits = (rawPhone ?? '').replace(/[^\d]/g, '');
+  if (!digits) return '';
+  if (/^00201\d{9}$/.test(digits)) {
+    return digits.slice(2);
+  }
+  if (/^2001\d{9}$/.test(digits)) {
+    return `20${digits.slice(3)}`;
+  }
+  if (/^01\d{9}$/.test(digits)) {
+    return `20${digits.slice(1)}`;
+  }
+  return digits;
+}
+
+export function normalizePhoneNumber(rawPhone: string | undefined): string {
+  const digits = normalizePhoneDigits(rawPhone);
+  return digits ? `+${digits}` : '';
+}
+
 export function validateMemberProfile(
   input: { displayName: string; phone: string },
   lang: Lang,
-  requireName = true
+  requireName = true,
+  requirePhone = false
 ): ProfileFormErrors {
   const errors: ProfileFormErrors = {};
   const trimmedName = input.displayName.trim();
@@ -413,7 +446,12 @@ export function validateMemberProfile(
         : 'Name must be 80 characters or fewer.';
   }
 
-  if (trimmedPhone.length > 0) {
+  if (requirePhone && trimmedPhone.length === 0) {
+    errors.phone =
+      lang === 'ar'
+        ? 'يرجى إدخال رقم الموبايل (حساب واحد فقط لكل رقم).'
+        : 'Please enter your phone number (one account per phone number).';
+  } else if (trimmedPhone.length > 0) {
     const digits = trimmedPhone.replace(/[^\d]/g, '');
     if (digits.length < 10 || digits.length > 15) {
       errors.phone =

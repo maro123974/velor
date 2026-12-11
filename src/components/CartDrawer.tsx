@@ -44,12 +44,14 @@ interface CartDrawerProps {
   lang: Lang;
   items: CartItem[];
   promoCode: string | null;
+  hasPriorOrder?: boolean;
   orders: OrderRecord[];
   prefillCustomer?: { fullName?: string; phone?: string; city?: string };
   onClose: () => void;
   onUpdateQty: (key: string, delta: number) => void;
   onRemove: (key: string) => void;
   onSetPromoCode: (code: string | null) => void;
+  onVerifyPromoBeforeOrder?: (phone: string, code: string) => Promise<boolean>;
   onOrderPlaced: (order: OrderRecord) => void;
 }
 
@@ -72,12 +74,14 @@ export function CartDrawer({
   lang,
   items,
   promoCode,
+  hasPriorOrder = false,
   orders,
   prefillCustomer,
   onClose,
   onUpdateQty,
   onRemove,
   onSetPromoCode,
+  onVerifyPromoBeforeOrder,
   onOrderPlaced,
 }: CartDrawerProps) {
   const t = COPY[lang];
@@ -86,6 +90,8 @@ export function CartDrawer({
   const [view, setView] = useState<DrawerView>(initialView);
   const [promoInput, setPromoInput] = useState('');
   const [promoError, setPromoError] = useState('');
+  const [checkoutPromoError, setCheckoutPromoError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState<CheckoutFormData>(INITIAL_FORM);
   const [paymentDetails, setPaymentDetails] = useState<EphemeralPaymentDetails>(
     INITIAL_PAYMENT_DETAILS
@@ -98,6 +104,8 @@ export function CartDrawer({
     if (open) {
       setView(initialView);
       setPromoError('');
+      setCheckoutPromoError('');
+      setSubmitting(false);
       setErrors({});
       setCopiedWallet(false);
       if (prefillCustomer) {
@@ -129,16 +137,17 @@ export function CartDrawer({
     };
   }, [open, onClose]);
 
-  const totals = calculateCartTotals(items, promoCode);
+  const totals = calculateCartTotals(items, promoCode, hasPriorOrder);
 
   const handleApplyPromo = (e: FormEvent) => {
     e.preventDefault();
-    const res = evaluatePromoCode(promoInput);
+    const res = evaluatePromoCode(promoInput, { hasPriorOrder });
     if (!res.valid) {
-      setPromoError(t.promoInvalid);
+      setPromoError(res.reason === 'first_order_only' ? t.promoFirstOrderOnly : t.promoInvalid);
       return;
     }
     setPromoError('');
+    setCheckoutPromoError('');
     onSetPromoCode(res.code);
     setPromoInput('');
   };
@@ -167,13 +176,35 @@ export function CartDrawer({
     return t.paymentCod;
   };
 
-  const handleSubmitOrder = (e: FormEvent) => {
+  const handleSubmitOrder = async (e: FormEvent) => {
     e.preventDefault();
-    if (items.length === 0) return;
+    if (items.length === 0 || submitting) return;
+    setCheckoutPromoError('');
     const validationErrors = validateCheckoutForm(form, lang, paymentDetails);
     setErrors(validationErrors);
     if (Object.keys(validationErrors).length > 0) return;
 
+    let activePromo = hasPriorOrder ? null : promoCode;
+    if (activePromo) {
+      if (onVerifyPromoBeforeOrder) {
+        setSubmitting(true);
+        try {
+          const eligible = await onVerifyPromoBeforeOrder(form.phone, activePromo);
+          if (!eligible) {
+            onSetPromoCode(null);
+            setPromoError(t.promoFirstOrderOnly);
+            setCheckoutPromoError(t.promoFirstOrderRemoved);
+            setSubmitting(false);
+            return;
+          }
+        } catch {
+          // Proceed with local evaluation if remote check fails transiently
+        }
+        setSubmitting(false);
+      }
+    }
+
+    const effectiveTotals = calculateCartTotals(items, activePromo, hasPriorOrder);
     const paymentSummary = buildSafePaymentSummary(form.paymentMethod, paymentDetails);
 
     // Strictly persist ONLY safe order metadata — never raw card numbers, expiry, or CVV
@@ -181,7 +212,7 @@ export function CartDrawer({
       orderNumber: generateOrderNumber(Date.now()),
       createdAt: new Date().toISOString(),
       items: [...items],
-      totals,
+      totals: effectiveTotals,
       customer: {
         fullName: form.fullName.trim(),
         phone: form.phone.trim(),
@@ -190,7 +221,7 @@ export function CartDrawer({
         paymentMethod: form.paymentMethod,
       },
       paymentSummary,
-      promoCode,
+      promoCode: effectiveTotals.discountPercent > 0 ? activePromo : null,
     };
     setLatestOrder(order);
     onOrderPlaced(order);
@@ -387,7 +418,7 @@ export function CartDrawer({
 
                     {/* Promo & totals summary footer */}
                     <div className="border-t border-[#1E1B18]/10 dark:border-white/10 bg-[#F3EFE9] dark:bg-[#161A1F] px-6 py-5 space-y-4">
-                      {promoCode ? (
+                      {promoCode && !hasPriorOrder ? (
                         <div className="flex items-center justify-between rounded-full bg-white dark:bg-[#1F242B] px-4 py-2 text-xs">
                           <span className="font-medium text-[#2E5D6B] dark:text-[#8FB7C4]">
                             {t.promoApplied(promoCode, totals.discountPercent)}
@@ -426,7 +457,9 @@ export function CartDrawer({
                               {promoError}
                             </p>
                           ) : (
-                            <p className="text-[11px] text-[#7A746C] dark:text-[#989289] px-2">{t.promoHint}</p>
+                            <p className="text-[11px] text-[#7A746C] dark:text-[#989289] px-2">
+                              {hasPriorOrder ? t.promoFirstOrderOnly : t.promoHint}
+                            </p>
                           )}
                         </form>
                       )}
@@ -787,6 +820,14 @@ export function CartDrawer({
                 </div>
 
                 <div className="border-t border-[#1E1B18]/10 dark:border-white/10 bg-[#F3EFE9] dark:bg-[#161A1F] px-6 py-5 space-y-3">
+                  {checkoutPromoError && (
+                    <p
+                      role="alert"
+                      className="rounded-[12px] border border-[#A23B32]/25 bg-[#A23B32]/8 px-3.5 py-2 text-xs text-[#A23B32] dark:text-[#F09A92]"
+                    >
+                      {checkoutPromoError}
+                    </p>
+                  )}
                   <div className="flex items-center justify-between text-sm font-semibold">
                     <span>
                       {t.total} ({totals.itemCount})
@@ -797,9 +838,10 @@ export function CartDrawer({
                   </div>
                   <button
                     type="submit"
-                    className="flex h-12 w-full items-center justify-center rounded-full bg-[#1E1B18] dark:bg-[#F2EFEA] text-sm font-medium text-[#F8F6F3] dark:text-[#111316] hover:bg-[#2F2A25] dark:hover:bg-white transition-colors"
+                    disabled={submitting}
+                    className="flex h-12 w-full items-center justify-center rounded-full bg-[#1E1B18] dark:bg-[#F2EFEA] text-sm font-medium text-[#F8F6F3] dark:text-[#111316] hover:bg-[#2F2A25] dark:hover:bg-white transition-colors disabled:opacity-60"
                   >
-                    {t.placeOrder}
+                    {submitting ? t.authBusy : t.placeOrder}
                   </button>
                 </div>
               </form>

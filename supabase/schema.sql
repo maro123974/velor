@@ -174,6 +174,219 @@ create policy "Users update own profile"
   using (auth.uid() = id)
   with check (auth.uid() = id);
 
+-- Helper function: normalize phone numbers into canonical digits (e.g. 201012345678)
+create or replace function public.normalize_phone_digits(raw_phone text)
+returns text
+language plpgsql
+immutable
+as $$
+declare
+  digits text;
+begin
+  digits := regexp_replace(coalesce(raw_phone, ''), '[^0-9]', '', 'g');
+  if digits = '' then
+    return '';
+  end if;
+  if digits ~ '^00201[0-9]{9}$' then
+    return substr(digits, 3);
+  end if;
+  if digits ~ '^2001[0-9]{9}$' then
+    return '20' || substr(digits, 4);
+  end if;
+  if digits ~ '^01[0-9]{9}$' then
+    return '20' || substr(digits, 2);
+  end if;
+  return digits;
+end;
+$$;
+
+alter table public.profiles add column if not exists phone_normalized text not null default '';
+
+create or replace function public.sync_profile_phone_normalized()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.phone_normalized := public.normalize_phone_digits(new.phone);
+  return new;
+end;
+$$;
+
+drop trigger if exists profiles_sync_phone_normalized on public.profiles;
+create trigger profiles_sync_phone_normalized
+  before insert or update of phone on public.profiles
+  for each row
+  execute function public.sync_profile_phone_normalized();
+
+update public.profiles
+  set phone_normalized = public.normalize_phone_digits(phone)
+  where phone_normalized is distinct from public.normalize_phone_digits(phone);
+
+create unique index if not exists profiles_phone_normalized_unique_idx
+  on public.profiles (phone_normalized)
+  where phone_normalized <> '';
+
+-- Create profile immediately on signup and reject duplicate phone numbers at database level
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  meta jsonb := coalesce(new.raw_user_meta_data, '{}'::jsonb);
+  raw_phone text := coalesce(meta ->> 'phone', '');
+  norm_phone text := public.normalize_phone_digits(raw_phone);
+begin
+  if norm_phone <> '' and exists (
+    select 1 from public.profiles p where p.phone_normalized = norm_phone
+  ) then
+    raise exception 'PHONE_ALREADY_REGISTERED' using errcode = '23505';
+  end if;
+
+  insert into public.profiles (
+    id,
+    display_name,
+    email,
+    photo_url,
+    city,
+    phone,
+    phone_normalized,
+    preferred_size
+  )
+  values (
+    new.id,
+    coalesce(nullif(trim(meta ->> 'full_name'), ''), split_part(coalesce(new.email, ''), '@', 1)),
+    coalesce(new.email, ''),
+    coalesce(meta ->> 'avatar_url', ''),
+    coalesce(meta ->> 'city', ''),
+    raw_phone,
+    norm_phone,
+    case
+      when coalesce(meta ->> 'preferred_size', '') in ('XS', 'S', 'M', 'L', 'XL')
+        then meta ->> 'preferred_size'
+      else 'M'
+    end
+  )
+  on conflict (id) do nothing;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row
+  execute function public.handle_new_user();
+
+-- Safe boolean check for phone uniqueness (never leaks PII)
+create or replace function public.is_phone_registered(p_phone text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  norm_phone text := public.normalize_phone_digits(p_phone);
+begin
+  if norm_phone = '' then
+    return false;
+  end if;
+  return exists (
+    select 1
+    from public.profiles p
+    where p.phone_normalized = norm_phone
+      and (auth.uid() is null or p.id <> auth.uid())
+  );
+end;
+$$;
+
+revoke all on function public.is_phone_registered(text) from public;
+grant execute on function public.is_phone_registered(text) to anon, authenticated;
+
+-- Enforce first-order-only WELCOME10 promo code on orders
+alter table public.orders add column if not exists customer_phone_normalized text not null default '';
+
+update public.orders
+  set customer_phone_normalized = public.normalize_phone_digits(customer_phone)
+  where customer_phone_normalized is distinct from public.normalize_phone_digits(customer_phone);
+
+create index if not exists orders_customer_phone_norm_idx
+  on public.orders (customer_phone_normalized)
+  where customer_phone_normalized <> '';
+
+create or replace function public.sync_and_validate_order_promo()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  norm_phone text := public.normalize_phone_digits(new.customer_phone);
+  promo_upper text := upper(trim(coalesce(new.promo_code, '')));
+  has_prior boolean := false;
+begin
+  new.customer_phone_normalized := norm_phone;
+
+  if promo_upper <> '' then
+    if promo_upper <> 'WELCOME10' then
+      raise exception 'INVALID_PROMO_CODE';
+    end if;
+
+    select exists (
+      select 1
+      from public.orders o
+      where o.status <> 'cancelled'
+        and (
+          (new.user_id is not null and o.user_id = new.user_id)
+          or (norm_phone <> '' and o.customer_phone_normalized = norm_phone)
+        )
+    ) into has_prior;
+
+    if has_prior then
+      raise exception 'FIRST_ORDER_PROMO_ALREADY_USED';
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists orders_validate_promo_before_insert on public.orders;
+create trigger orders_validate_promo_before_insert
+  before insert on public.orders
+  for each row
+  execute function public.sync_and_validate_order_promo();
+
+create or replace function public.can_use_first_order_promo(p_phone text default '')
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  norm_phone text := public.normalize_phone_digits(p_phone);
+  uid uuid := auth.uid();
+  has_prior boolean := false;
+begin
+  select exists (
+    select 1
+    from public.orders o
+    where o.status <> 'cancelled'
+      and (
+        (uid is not null and o.user_id = uid)
+        or (norm_phone <> '' and o.customer_phone_normalized = norm_phone)
+      )
+  ) into has_prior;
+
+  return not has_prior;
+end;
+$$;
+
+revoke all on function public.can_use_first_order_promo(text) from public;
+grant execute on function public.can_use_first_order_promo(text) to anon, authenticated;
+
 -- PRODUCT REVIEWS policies: public read; anyone can submit a 1-5 star review; admin can delete
 drop policy if exists "Public can read product reviews" on public.product_reviews;
 create policy "Public can read product reviews"

@@ -15,6 +15,7 @@ import {
   applyProductRatings,
   calculateCartTotals,
   filterAndSortProducts,
+  normalizePhoneDigits,
   removeFromCart,
   toggleWishlistId,
   updateCartQuantity,
@@ -24,6 +25,8 @@ import {
 } from './utils/storeLogic';
 import { useDisplayRefreshRate, useSkyMode } from './utils/refreshRate';
 import {
+  checkFirstOrderPromoEligible,
+  checkPhoneAvailable,
   ensureUserProfile,
   fetchProductReviews,
   fetchStorefrontProducts,
@@ -364,9 +367,20 @@ export default function App() {
     setSelectedProductId(product.id);
   }, []);
 
+  const hasPriorOrder = useMemo(
+    () => orders.some((o) => o.status !== 'cancelled'),
+    [orders]
+  );
+
+  useEffect(() => {
+    if (hasPriorOrder && promoCode) {
+      setPromoCode(null);
+    }
+  }, [hasPriorOrder, promoCode]);
+
   const totals = useMemo(
-    () => calculateCartTotals(cartItems, promoCode),
-    [cartItems, promoCode]
+    () => calculateCartTotals(cartItems, promoCode, hasPriorOrder),
+    [cartItems, promoCode, hasPriorOrder]
   );
 
   const visibleProducts = useMemo(
@@ -471,6 +485,25 @@ export default function App() {
     [user]
   );
 
+  const handleVerifyPromoBeforeOrder = useCallback(
+    async (phone: string, _code: string): Promise<boolean> => {
+      if (hasPriorOrder) return false;
+      const normalizedPhone = normalizePhoneDigits(phone);
+      if (
+        normalizedPhone &&
+        orders.some(
+          (o) =>
+            o.status !== 'cancelled' &&
+            normalizePhoneDigits(o.customer.phone) === normalizedPhone
+        )
+      ) {
+        return false;
+      }
+      return checkFirstOrderPromoEligible(phone);
+    },
+    [hasPriorOrder, orders]
+  );
+
   const handleClearAuthError = useCallback(() => {
     setAuthError('');
     setAuthInfo('');
@@ -503,10 +536,17 @@ export default function App() {
           await signInWithEmailPassword(credentials.email, credentials.password);
           return { ok: true };
         }
+        const phone = credentials.signupPrefs?.phone ?? '';
+        const phoneAvailable = await checkPhoneAvailable(phone);
+        if (!phoneAvailable) {
+          pendingSignupPrefsRef.current = null;
+          setAuthError(COPY[latestLangRef.current].authPhoneExists);
+          return { ok: false };
+        }
         const { needsEmailConfirmation } = await signUpWithEmailPassword(
           credentials.email,
           credentials.password,
-          credentials.signupPrefs?.displayName
+          credentials.signupPrefs
         );
         if (needsEmailConfirmation) {
           setAuthInfo(COPY[latestLangRef.current].authCheckEmailConfirm);
@@ -525,7 +565,9 @@ export default function App() {
           return { ok: false, needsOtp: true };
         }
         pendingSignupPrefsRef.current = null;
-        if (err instanceof Error && err.message === 'EMAIL_ALREADY_REGISTERED') {
+        if (err instanceof Error && err.message === 'PHONE_ALREADY_REGISTERED') {
+          setAuthError(COPY[latestLangRef.current].authPhoneExists);
+        } else if (err instanceof Error && err.message === 'EMAIL_ALREADY_REGISTERED') {
           setAuthError(COPY[latestLangRef.current].authEmailExists);
         } else if (msg.includes('invalid login') || msg.includes('invalid credentials')) {
           setAuthError(COPY[latestLangRef.current].authInvalidCreds);
@@ -607,8 +649,12 @@ export default function App() {
               }
         );
         return true;
-      } catch {
-        setAuthError(COPY[latestLangRef.current].authGenericError);
+      } catch (err) {
+        if (err instanceof Error && err.message === 'PHONE_ALREADY_REGISTERED') {
+          setAuthError(COPY[latestLangRef.current].authPhoneExists);
+        } else {
+          setAuthError(COPY[latestLangRef.current].authGenericError);
+        }
         return false;
       } finally {
         setAuthBusy(false);
@@ -938,12 +984,14 @@ export default function App() {
             lang={lang}
             items={cartItems}
             promoCode={promoCode}
+            hasPriorOrder={hasPriorOrder}
             orders={orders}
             prefillCustomer={prefillCustomer}
             onClose={handleCloseCart}
             onUpdateQty={handleUpdateQty}
             onRemove={handleRemoveItem}
             onSetPromoCode={setPromoCode}
+            onVerifyPromoBeforeOrder={handleVerifyPromoBeforeOrder}
             onOrderPlaced={handleOrderPlaced}
           />
         )}
