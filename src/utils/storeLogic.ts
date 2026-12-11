@@ -1,4 +1,4 @@
-import type { CategoryId, Lang, Product, SizeCode, SortOption } from '../data/products';
+import { EGYPT_CITIES, type CategoryId, type Lang, type Product, type SizeCode, type SortOption } from '../data/products';
 
 export interface CartItem {
   key: string;
@@ -309,15 +309,18 @@ export function buildSafePaymentSummary(
   return undefined;
 }
 
-const ALLOWED_GOVERNORATES = new Set(['القاهرة', 'الجيزة', 'Cairo', 'Giza']);
+const ALLOWED_GOVERNORATES = new Set([...EGYPT_CITIES.ar, ...EGYPT_CITIES.en]);
 
 export function normalizeSupportedCity(rawCity: string | undefined, lang: Lang): string {
   const trimmed = (rawCity ?? '').trim();
-  if (trimmed === 'القاهرة' || trimmed.toLowerCase() === 'cairo') {
-    return lang === 'ar' ? 'القاهرة' : 'Cairo';
+  if (!trimmed) return '';
+  const arIdx = EGYPT_CITIES.ar.findIndex((c) => c === trimmed);
+  if (arIdx !== -1) {
+    return EGYPT_CITIES[lang][arIdx];
   }
-  if (trimmed === 'الجيزة' || trimmed.toLowerCase() === 'giza') {
-    return lang === 'ar' ? 'الجيزة' : 'Giza';
+  const enIdx = EGYPT_CITIES.en.findIndex((c) => c.toLowerCase() === trimmed.toLowerCase());
+  if (enIdx !== -1) {
+    return EGYPT_CITIES[lang][enIdx];
   }
   return '';
 }
@@ -350,8 +353,8 @@ export function validateCheckoutForm(
   if (!city || !ALLOWED_GOVERNORATES.has(city)) {
     errors.city =
       lang === 'ar'
-        ? 'يرجى اختيار المحافظة (القاهرة أو الجيزة).'
-        : 'Please select your governorate (Cairo or Giza).';
+        ? 'يرجى اختيار المحافظة.'
+        : 'Please select your governorate.';
   }
 
   if (address.length < 8) {
