@@ -20,7 +20,11 @@ import {
 export type ThemeMode = 'light' | 'dark';
 export type OrderStatus = 'preparing' | 'confirmed' | 'shipped' | 'delivered' | 'cancelled';
 
-export const ADMIN_EMAIL = 'momenshohdyx1@gmail.com';
+export const ADMIN_EMAILS = [
+  'momenshohdyx1@gmail.com',
+  'aliamr5886@gmail.com',
+] as const;
+export const ADMIN_EMAIL = ADMIN_EMAILS[0];
 export const DEFAULT_PRODUCT_PRICE_EGP = 650;
 export const DEFAULT_PRODUCT_PRICE_USD = 13;
 export const VELOR_STORE_PHONE = '+201022973345';
@@ -104,8 +108,14 @@ export function mapSupabaseUser(user: User | null | undefined): AuthUser | null 
   };
 }
 
+export function isAdminEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return (ADMIN_EMAILS as readonly string[]).includes(normalized);
+}
+
 export function isAdminUser(user: AuthUser | null | undefined): boolean {
-  return Boolean(user?.email && user.email.trim().toLowerCase() === ADMIN_EMAIL);
+  return isAdminEmail(user?.email);
 }
 
 export function sanitizeWishlistIds(ids: string[], allowedIds?: Set<string>): string[] {

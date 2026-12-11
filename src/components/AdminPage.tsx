@@ -30,12 +30,14 @@ import { COPY } from '../data/translations';
 import { formatPrice } from '../utils/storeLogic';
 import {
   ADMIN_EMAIL,
+  ADMIN_EMAILS,
   DEFAULT_PRODUCT_PRICE_EGP,
   VELOR_STORE_PHONE,
   deleteAdminOrder,
   deleteAdminProduct,
   fetchAdminOrders,
   fetchAdminProducts,
+  isAdminEmail,
   isAdminUser,
   isSupabaseConfigured,
   seedDefaultProducts,
@@ -139,7 +141,7 @@ export function AdminPage({
   const authorized = isAdminUser(user);
 
   const [tab, setTab] = useState<AdminTab>('orders');
-  const [loginEmail, setLoginEmail] = useState(ADMIN_EMAIL);
+  const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState('');
@@ -193,11 +195,12 @@ export function AdminPage({
   const handleAdminEmailLogin = async (e: FormEvent) => {
     e.preventDefault();
     setAuthError('');
-    if (loginEmail.trim().toLowerCase() !== ADMIN_EMAIL) {
+    if (!isAdminEmail(loginEmail)) {
+      const list = ADMIN_EMAILS.join(' / ');
       setAuthError(
         lang === 'ar'
-          ? `الدخول مقتصر على بريد الإدارة (${ADMIN_EMAIL}).`
-          : `Admin login is restricted to ${ADMIN_EMAIL}.`
+          ? `الدخول مقتصر على حسابات الإدارة المعتمدة (${list}).`
+          : `Admin login is restricted to authorized accounts (${list}).`
       );
       return;
     }
@@ -456,8 +459,8 @@ export function AdminPage({
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[#5F5A54] dark:text-[#A9A39A]">
               {lang === 'ar'
-                ? `هذه الصفحة محمية ومخصصة لحساب الإدارة (${ADMIN_EMAIL}) لإدارة المنتجات والطلبات.`
-                : `This workspace is restricted to the authorized admin account (${ADMIN_EMAIL}).`}
+                ? `هذه الصفحة محمية ومخصصة لحسابي الإدارة (${ADMIN_EMAILS.join(' / ')}) لإدارة المنتجات والطلبات.`
+                : `This workspace is restricted to authorized admin accounts (${ADMIN_EMAILS.join(' / ')}).`}
             </p>
 
             {authError && (
@@ -482,6 +485,7 @@ export function AdminPage({
                   type="email"
                   dir="ltr"
                   required
+                  placeholder={ADMIN_EMAIL}
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   className="h-11 w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-[#F8F6F3] dark:bg-[#1B1F25] px-4 text-sm text-start text-[#1E1B18] dark:text-[#F2EFEA]"
@@ -528,8 +532,8 @@ export function AdminPage({
             </h1>
             <p className="text-sm leading-relaxed text-[#5F5A54] dark:text-[#A9A39A]">
               {lang === 'ar'
-                ? `الحساب الحالي (${user.email}) لا يملك صلاحية الإدارة. يرجى تسجيل الدخول بحساب ${ADMIN_EMAIL}.`
-                : `Signed in as ${user.email}. Admin access is strictly limited to ${ADMIN_EMAIL}.`}
+                ? `الحساب الحالي (${user.email}) لا يملك صلاحية الإدارة. يرجى تسجيل الدخول بأحد حسابي الإدارة (${ADMIN_EMAILS.join(' / ')}).`
+                : `Signed in as ${user.email}. Admin access is strictly limited to ${ADMIN_EMAILS.join(' / ')}.`}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               <button
@@ -554,7 +558,7 @@ export function AdminPage({
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div>
                 <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#648E9B]">
-                  {ADMIN_EMAIL} · {VELOR_STORE_PHONE}
+                  {user.email || ADMIN_EMAIL} · {VELOR_STORE_PHONE}
                 </p>
                 <h1 className="font-editorial mt-1 text-3xl sm:text-4xl font-normal text-[#1E1B18] dark:text-[#F2EFEA]">
                   {lang === 'ar' ? 'إدارة المتجر والطلبات' : 'Storefront & Orders Studio'}

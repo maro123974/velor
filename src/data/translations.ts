@@ -450,7 +450,7 @@ export const COPY: Record<
     authOtpResentSuccess: 'A fresh verification code has been sent to your email.',
     authOtpInvalid: 'Invalid or expired verification code. Please check and try again.',
     authBackLabel: 'Back',
-    adminLinkLabel: 'Admin Studio',
+    adminLinkLabel: 'Admin Dashboard',
     heroTitle: 'The Collection',
     heroSubtitle: 'Explore timeless relaxed pants and clean silhouettes built for everyday comfort',
     heroCta: 'Explore',

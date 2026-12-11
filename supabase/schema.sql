@@ -103,31 +103,31 @@ alter table public.orders enable row level security;
 alter table public.profiles enable row level security;
 alter table public.product_reviews enable row level security;
 
--- Helper check: Admin email is strictly momenshohdyx1@gmail.com
+-- Helper check: Admin emails are strictly momenshohdyx1@gmail.com and aliamr5886@gmail.com
 -- PRODUCTS policies: public read active products; admin full management
 drop policy if exists "Public can read active products" on public.products;
 create policy "Public can read active products"
   on public.products for select
   using (
     is_active = true
-    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'momenshohdyx1@gmail.com'
+    or lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com')
   );
 
 drop policy if exists "Admin can insert products" on public.products;
 create policy "Admin can insert products"
   on public.products for insert
-  with check (lower(coalesce(auth.jwt() ->> 'email', '')) = 'momenshohdyx1@gmail.com');
+  with check (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'));
 
 drop policy if exists "Admin can update products" on public.products;
 create policy "Admin can update products"
   on public.products for update
-  using (lower(coalesce(auth.jwt() ->> 'email', '')) = 'momenshohdyx1@gmail.com')
-  with check (lower(coalesce(auth.jwt() ->> 'email', '')) = 'momenshohdyx1@gmail.com');
+  using (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'))
+  with check (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'));
 
 drop policy if exists "Admin can delete products" on public.products;
 create policy "Admin can delete products"
   on public.products for delete
-  using (lower(coalesce(auth.jwt() ->> 'email', '')) = 'momenshohdyx1@gmail.com');
+  using (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'));
 
 -- ORDERS policies: anyone can place an order; users read own orders; admin manages all orders
 drop policy if exists "Anyone can place an order" on public.orders;
@@ -143,19 +143,19 @@ create policy "Users read own orders or admin reads all"
   on public.orders for select
   using (
     user_id = auth.uid()
-    or lower(coalesce(auth.jwt() ->> 'email', '')) = 'momenshohdyx1@gmail.com'
+    or lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com')
   );
 
 drop policy if exists "Admin can update orders" on public.orders;
 create policy "Admin can update orders"
   on public.orders for update
-  using (lower(coalesce(auth.jwt() ->> 'email', '')) = 'momenshohdyx1@gmail.com')
-  with check (lower(coalesce(auth.jwt() ->> 'email', '')) = 'momenshohdyx1@gmail.com');
+  using (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'))
+  with check (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'));
 
 drop policy if exists "Admin can delete orders" on public.orders;
 create policy "Admin can delete orders"
   on public.orders for delete
-  using (lower(coalesce(auth.jwt() ->> 'email', '')) = 'momenshohdyx1@gmail.com');
+  using (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'));
 
 -- PROFILES policies: users read and update only their own profile
 drop policy if exists "Users read own profile" on public.profiles;
@@ -404,4 +404,4 @@ create policy "Anyone can submit product review"
 drop policy if exists "Admin can delete product reviews" on public.product_reviews;
 create policy "Admin can delete product reviews"
   on public.product_reviews for delete
-  using (lower(coalesce(auth.jwt() ->> 'email', '')) = 'momenshohdyx1@gmail.com');
+  using (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'));

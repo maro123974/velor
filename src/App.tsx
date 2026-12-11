@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Heart, X } from 'lucide-react';
+import { ChevronDown, Heart, LayoutDashboard, X } from 'lucide-react';
 import {
   CATEGORIES,
   PRODUCTS,
@@ -763,12 +763,30 @@ export default function App() {
         cartCount={totals.itemCount}
         user={user}
         displayName={profile?.displayName}
+        isAdmin={adminAuthorized}
         onOpenSearch={handleOpenSearch}
         onOpenCart={handleOpenBag}
         onOpenAuth={handleOpenSignIn}
+        onOpenAdmin={() => navigateTo('/admin')}
         onToggleLang={handleToggleLang}
         onToggleTheme={handleToggleTheme}
       />
+
+      {/* Side-docked Admin Dashboard shortcut visible exclusively to authorized admins */}
+      {adminAuthorized && (
+        <a
+          href="/admin"
+          onClick={(e) => {
+            e.preventDefault();
+            navigateTo('/admin');
+          }}
+          aria-label={t.adminLinkLabel}
+          className="fixed top-1/2 -translate-y-1/2 end-0 z-30 inline-flex items-center gap-2 rounded-s-full border border-e-0 border-[#1E1B18]/15 dark:border-white/15 bg-[#0A0C0E]/92 dark:bg-[#F2EFEA]/95 ps-3.5 pe-3 py-2.5 text-xs font-medium text-[#F2EFEA] dark:text-[#0A0C0E] shadow-[0_14px_34px_-10px_rgba(0,0,0,0.45)] backdrop-blur-md hover:pe-4 transition-all"
+        >
+          <LayoutDashboard className="h-4 w-4 shrink-0 text-[#8EB4C0] dark:text-[#4E7B89]" />
+          <span className="hidden sm:inline whitespace-nowrap">{t.adminLinkLabel}</span>
+        </a>
+      )}
 
       <main>
         {/* Empty luxury alpine train window opening hero synced to native display Hz & real local day/night */}

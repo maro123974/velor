@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { Moon, Search, ShoppingBag, Sun, User as UserIcon } from 'lucide-react';
+import { LayoutDashboard, Moon, Search, ShoppingBag, Sun, User as UserIcon } from 'lucide-react';
 import { VelorLogo } from './VelorLogo';
 import type { Lang } from '../data/products';
 import { COPY } from '../data/translations';
@@ -12,9 +12,11 @@ interface HeaderProps {
   cartCount: number;
   user: AuthUser | null;
   displayName?: string;
+  isAdmin?: boolean;
   onOpenSearch: () => void;
   onOpenCart: () => void;
   onOpenAuth: () => void;
+  onOpenAdmin?: () => void;
   onToggleLang: () => void;
   onToggleTheme: () => void;
 }
@@ -25,9 +27,11 @@ export const Header = memo(function Header({
   cartCount,
   user,
   displayName,
+  isAdmin = false,
   onOpenSearch,
   onOpenCart,
   onOpenAuth,
+  onOpenAdmin,
   onToggleLang,
   onToggleTheme,
 }: HeaderProps) {
@@ -198,6 +202,26 @@ export const Header = memo(function Header({
               </>
             )}
           </button>
+
+          {/* Admin Dashboard button (only visible to authorized admins) */}
+          {isAdmin && onOpenAdmin && (
+            <a
+              href="/admin"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenAdmin();
+              }}
+              aria-label={t.adminLinkLabel}
+              className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-full transition-colors duration-[var(--velor-dur-fast)] shrink-0 whitespace-nowrap w-10 lg:w-auto lg:px-3.5 ${
+                scrolled
+                  ? 'bg-[#648E9B]/14 text-[#2F5866] dark:bg-[#648E9B]/22 dark:text-[#A9D0DC] hover:bg-[#648E9B]/22'
+                  : 'hero-glass-btn text-white'
+              }`}
+            >
+              <LayoutDashboard className="h-[17px] w-[17px]" strokeWidth={1.75} />
+              <span className="hidden lg:inline text-xs font-medium">{t.adminLinkLabel}</span>
+            </a>
+          )}
 
           {/* Shopping bag button */}
           <button
