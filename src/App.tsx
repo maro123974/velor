@@ -4,6 +4,7 @@ import {
   CATEGORIES,
   PRODUCTS,
   type CategoryId,
+  type CollectionHeroConfig,
   type Lang,
   type Product,
   type SizeCode,
@@ -28,11 +29,13 @@ import {
   checkFirstOrderPromoEligible,
   checkPhoneAvailable,
   ensureUserProfile,
+  fetchCollectionHeroConfig,
   fetchProductReviews,
   fetchStorefrontProducts,
   fetchUserOrders,
   isAdminUser,
   isSupabaseConfigured,
+  readLocalCollectionHero,
   resendSignupOtp,
   saveOrderToSupabase,
   signInWithEmailPassword,
@@ -164,6 +167,9 @@ export default function App() {
 
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => isAdminRoutePath());
   const [catalogProducts, setCatalogProducts] = useState<Product[]>(PRODUCTS);
+  const [collectionHero, setCollectionHero] = useState<CollectionHeroConfig>(() =>
+    readLocalCollectionHero()
+  );
   const [reviewsByProduct, setReviewsByProduct] = useState<Record<string, ProductReview[]>>(() =>
     readStorage<Record<string, ProductReview[]>>(STORAGE_KEYS.reviews, {})
   );
@@ -256,11 +262,13 @@ export default function App() {
   }, []);
 
   const refreshCatalog = useCallback(async () => {
-    const [{ products }, remoteReviews] = await Promise.all([
+    const [{ products }, remoteReviews, heroCfg] = await Promise.all([
       fetchStorefrontProducts(),
       fetchProductReviews(),
+      fetchCollectionHeroConfig(),
     ]);
     setCatalogProducts(products);
+    setCollectionHero(heroCfg);
     setCartItems((prev) => syncCartWithCatalog(prev, products));
     if (Object.keys(remoteReviews).length > 0) {
       setReviewsByProduct((prev) => mergeReviewsMap(remoteReviews, prev));
@@ -746,6 +754,7 @@ export default function App() {
           onToggleTheme={handleToggleTheme}
           onNavigateStore={() => navigateTo('/')}
           onProductsUpdated={() => void refreshCatalog()}
+          onCollectionHeroUpdated={setCollectionHero}
         />
       </Suspense>
     );
@@ -801,6 +810,7 @@ export default function App() {
         {/* Sunlit cerulean sky & white limestone "The Collection" campaign showcase */}
         <HeroSection
           lang={lang}
+          heroConfig={collectionHero}
           onExplore={handleExplore}
           onOpenSignature={handleOpenSignature}
         />

@@ -1,8 +1,10 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import {
   ALL_SIZES,
+  DEFAULT_COLLECTION_HERO,
   PRODUCTS,
   type CategoryId,
+  type CollectionHeroConfig,
   type Lang,
   type Product,
   type ProductColor,
@@ -131,6 +133,18 @@ export function sanitizeSize(size: string): SizeCode {
 
 function clampString(val: string | null | undefined, max: number): string {
   return (val ?? '').trim().slice(0, max);
+}
+
+export function sanitizeImageValue(raw: string | null | undefined, fallback: string): string {
+  const val = (raw ?? '').trim();
+  if (!val) return fallback;
+  if (val.startsWith('data:image/')) {
+    return val.slice(0, 1_000_000);
+  }
+  if (val.startsWith('/') || /^https?:\/\//i.test(val)) {
+    return val.slice(0, 2_000);
+  }
+  return fallback;
 }
 
 function sanitizePaymentMethod(raw: unknown): PaymentMethod {
@@ -268,7 +282,7 @@ function toProductRow(product: AdminProduct): Record<string, unknown> {
     price_usd: priceUsd,
     rating: Number.isFinite(product.rating) ? product.rating : 4.9,
     review_count: Math.max(0, Math.round(product.reviewCount || 0)),
-    image: clampString(product.image, 320) || '/assets/catalog/ivory-pleated.webp',
+    image: sanitizeImageValue(product.image, '/assets/catalog/ivory-pleated.webp'),
     image_position: clampString(product.imagePosition ?? 'object-center', 60) || 'object-center',
     is_new: Boolean(product.isNew),
     is_signature: Boolean(product.isSignature),
@@ -727,7 +741,9 @@ export async function saveOrderToSupabase(
     colorAr: clampString(it.colorLabel.ar, 60),
     colorEn: clampString(it.colorLabel.en, 60),
     colorHex: clampString(it.colorHex, 16),
-    image: clampString(it.image, 240),
+    image: it.image.startsWith('data:')
+      ? '/assets/catalog/ivory-pleated.webp'
+      : clampString(it.image, 500),
     imagePosition: clampString(it.imagePosition ?? 'object-center', 60),
     unitPriceEgp: it.unitPriceEgp,
     unitPriceUsd: it.unitPriceUsd,
@@ -995,4 +1011,110 @@ export async function syncUserPreferences(
       updated_at: new Date().toISOString(),
     })
     .eq('id', userId);
+}
+
+const COLLECTION_HERO_STORAGE_KEY = 'velor_collection_hero_v1';
+
+export function sanitizeCollectionHeroConfig(raw: unknown): CollectionHeroConfig {
+  const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const kickerObj = (obj.kicker && typeof obj.kicker === 'object' ? obj.kicker : {}) as Record<string, unknown>;
+  const titleObj = (obj.title && typeof obj.title === 'object' ? obj.title : {}) as Record<string, unknown>;
+  const subObj = (obj.subtitle && typeof obj.subtitle === 'object' ? obj.subtitle : {}) as Record<string, unknown>;
+
+  return {
+    image: sanitizeImageValue(
+      typeof obj.image === 'string' ? obj.image : '',
+      DEFAULT_COLLECTION_HERO.image
+    ),
+    kicker: {
+      ar:
+        typeof kickerObj.ar === 'string' && kickerObj.ar.trim()
+          ? clampString(kickerObj.ar, 120)
+          : DEFAULT_COLLECTION_HERO.kicker.ar,
+      en:
+        typeof kickerObj.en === 'string' && kickerObj.en.trim()
+          ? clampString(kickerObj.en, 120)
+          : DEFAULT_COLLECTION_HERO.kicker.en,
+    },
+    title: {
+      ar:
+        typeof titleObj.ar === 'string' && titleObj.ar.trim()
+          ? clampString(titleObj.ar, 100)
+          : DEFAULT_COLLECTION_HERO.title.ar,
+      en:
+        typeof titleObj.en === 'string' && titleObj.en.trim()
+          ? clampString(titleObj.en, 100)
+          : DEFAULT_COLLECTION_HERO.title.en,
+    },
+    subtitle: {
+      ar:
+        typeof subObj.ar === 'string' && subObj.ar.trim()
+          ? clampString(subObj.ar, 280)
+          : DEFAULT_COLLECTION_HERO.subtitle.ar,
+      en:
+        typeof subObj.en === 'string' && subObj.en.trim()
+          ? clampString(subObj.en, 280)
+          : DEFAULT_COLLECTION_HERO.subtitle.en,
+    },
+  };
+}
+
+export function readLocalCollectionHero(): CollectionHeroConfig {
+  if (typeof window === 'undefined') return DEFAULT_COLLECTION_HERO;
+  try {
+    const raw = window.localStorage.getItem(COLLECTION_HERO_STORAGE_KEY);
+    return raw ? sanitizeCollectionHeroConfig(JSON.parse(raw)) : DEFAULT_COLLECTION_HERO;
+  } catch {
+    return DEFAULT_COLLECTION_HERO;
+  }
+}
+
+export function writeLocalCollectionHero(config: CollectionHeroConfig): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(COLLECTION_HERO_STORAGE_KEY, JSON.stringify(config));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function fetchCollectionHeroConfig(): Promise<CollectionHeroConfig> {
+  const local = readLocalCollectionHero();
+  if (!supabase) return local;
+  try {
+    const { data, error } = await supabase
+      .from('site_settings')
+      .select('value')
+      .eq('id', 'collection_hero')
+      .maybeSingle();
+
+    if (error || !data?.value) return local;
+    const clean = sanitizeCollectionHeroConfig(data.value);
+    writeLocalCollectionHero(clean);
+    return clean;
+  } catch {
+    return local;
+  }
+}
+
+export async function upsertCollectionHeroConfig(
+  config: CollectionHeroConfig
+): Promise<CollectionHeroConfig> {
+  const clean = sanitizeCollectionHeroConfig(config);
+  writeLocalCollectionHero(clean);
+  if (!supabase) return clean;
+
+  const { error } = await supabase
+    .from('site_settings')
+    .upsert(
+      {
+        id: 'collection_hero',
+        value: clean,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+
+  if (error) throw error;
+  return clean;
 }

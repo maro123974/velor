@@ -1,22 +1,35 @@
 import { memo, useEffect, useRef } from 'react';
 import { ArrowDownLeft, ArrowDownRight } from 'lucide-react';
-import { HERO_IMAGE, type Lang } from '../data/products';
+import {
+  DEFAULT_COLLECTION_HERO,
+  HERO_IMAGE,
+  type CollectionHeroConfig,
+  type Lang,
+} from '../data/products';
 import { COPY } from '../data/translations';
 import { ResilientImage } from './ResilientImage';
 
 interface HeroSectionProps {
   lang: Lang;
+  heroConfig?: CollectionHeroConfig;
   onExplore: () => void;
   onOpenSignature: () => void;
 }
 
 export const HeroSection = memo(function HeroSection({
   lang,
+  heroConfig = DEFAULT_COLLECTION_HERO,
   onExplore,
   onOpenSignature,
 }: HeroSectionProps) {
   const t = COPY[lang];
   const isRtl = lang === 'ar';
+  const heroSrc = heroConfig.image || HERO_IMAGE;
+  const isDefaultImage = heroSrc === HERO_IMAGE;
+  const heroKicker =
+    heroConfig.kicker[lang] || DEFAULT_COLLECTION_HERO.kicker[lang];
+  const heroTitle = heroConfig.title[lang] || t.heroTitle;
+  const heroSubtitle = heroConfig.subtitle[lang] || t.heroSubtitle;
   const containerRef = useRef<HTMLElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
 
@@ -80,19 +93,21 @@ export const HeroSection = memo(function HeroSection({
           className="absolute -inset-y-8 inset-x-0 will-change-transform"
         >
           <ResilientImage
-            src={HERO_IMAGE}
+            src={heroSrc}
             alt={
               isRtl
-                ? 'حملة VELOR للمجموعة — بنطلون أبيض فاخر على صخور جيرية وسماء زرقاء صافية'
-                : 'VELOR The Collection campaign — tailored ivory relaxed pants beside sunlit white limestone under clear blue sky'
+                ? `حملة VELOR — ${heroTitle}`
+                : `VELOR campaign — ${heroTitle}`
             }
             fallbackTitle="VELOR — The Collection"
             loading="eager"
             fetchPriority="low"
             className={`h-full w-full object-cover ${
-              isRtl
-                ? '-scale-x-100 object-[64%_16%] sm:object-[76%_20%]'
-                : 'object-[64%_16%] sm:object-[76%_20%]'
+              isDefaultImage
+                ? isRtl
+                  ? '-scale-x-100 object-[64%_16%] sm:object-[76%_20%]'
+                  : 'object-[64%_16%] sm:object-[76%_20%]'
+                : 'object-center'
             }`}
           />
         </div>
@@ -115,18 +130,18 @@ export const HeroSection = memo(function HeroSection({
         <div className="relative z-10 flex h-full flex-col justify-end sm:justify-center px-6 pb-8 pt-12 sm:px-14 sm:py-12">
           <div className="max-w-[20.5rem] sm:max-w-[32rem]">
             <p className="text-[11.5px] sm:text-sm font-medium tracking-[0.12em] text-white/95 drop-shadow-[0_1px_2px_rgba(0,0,0,0.22)]">
-              {isRtl ? 'فيلور 2026 · بناطيل فاخرة' : 'VELOR 2026 · Coastal Pants'}
+              {heroKicker}
             </p>
 
             <h2
               id="campaign-heading"
               className="font-editorial mt-2 sm:mt-3 text-[clamp(2.4rem,5.5vw,4.75rem)] font-normal leading-[1.06] tracking-[-0.01em] text-white drop-shadow-[0_2px_10px_rgba(12,42,70,0.32)]"
             >
-              {t.heroTitle}
+              {heroTitle}
             </h2>
 
             <p className="mt-2.5 sm:mt-4 max-w-[36ch] text-[14px] sm:text-[17px] leading-relaxed text-white/95 drop-shadow-[0_1px_6px_rgba(12,42,70,0.32)]">
-              {t.heroSubtitle}
+              {heroSubtitle}
             </p>
 
             <div className="mt-5 sm:mt-8 flex flex-wrap items-center gap-3.5 sm:gap-5">

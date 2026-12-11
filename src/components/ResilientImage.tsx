@@ -17,7 +17,8 @@ export const ResilientImage = memo(function ResilientImage({
   loading = 'lazy',
   fetchPriority = 'auto',
 }: ResilientImageProps) {
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = failedSrc === src;
 
   if (failed) {
     return (
@@ -40,7 +41,7 @@ export const ResilientImage = memo(function ResilientImage({
       decoding="async"
       fetchPriority={fetchPriority}
       referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
       className={className}
     />
   );

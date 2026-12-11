@@ -38,6 +38,29 @@ export const ALL_SIZES: SizeCode[] = ['XS', 'S', 'M', 'L', 'XL'];
 
 export const HERO_IMAGE = '/assets/catalog/hero-limestone.webp';
 
+export interface CollectionHeroConfig {
+  image: string;
+  kicker: Record<Lang, string>;
+  title: Record<Lang, string>;
+  subtitle: Record<Lang, string>;
+}
+
+export const DEFAULT_COLLECTION_HERO: CollectionHeroConfig = {
+  image: HERO_IMAGE,
+  kicker: {
+    ar: 'فيلور 2026 · بناطيل فاخرة',
+    en: 'VELOR 2026 · Coastal Pants',
+  },
+  title: {
+    ar: 'المجموعة',
+    en: 'The Collection',
+  },
+  subtitle: {
+    ar: 'اكتشف بناطيل فاخرة بقصّات مريحة وتفاصيل نظيفة تدوم طويلاً',
+    en: 'Explore timeless relaxed pants and clean silhouettes built for everyday comfort',
+  },
+};
+
 export const PRODUCTS: Product[] = [
   {
     id: 'vlr-01',

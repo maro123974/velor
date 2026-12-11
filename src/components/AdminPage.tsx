@@ -5,6 +5,7 @@ import {
   Check,
   Database,
   Edit3,
+  Image as ImageIcon,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -12,22 +13,28 @@ import {
   Package,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldAlert,
   ShoppingBag,
   Sun,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import {
   ALL_SIZES,
   CATEGORIES,
+  DEFAULT_COLLECTION_HERO,
+  HERO_IMAGE,
   type CategoryId,
+  type CollectionHeroConfig,
   type Lang,
   type SizeCode,
 } from '../data/products';
 import { COPY } from '../data/translations';
 import { formatPrice } from '../utils/storeLogic';
+import { compressImageFileToDataUrl } from '../utils/imageUpload';
 import {
   ADMIN_EMAIL,
   ADMIN_EMAILS,
@@ -37,14 +44,17 @@ import {
   deleteAdminProduct,
   fetchAdminOrders,
   fetchAdminProducts,
+  fetchCollectionHeroConfig,
   isAdminEmail,
   isAdminUser,
   isSupabaseConfigured,
+  readLocalCollectionHero,
   seedDefaultProducts,
   signInWithEmailPassword,
   signOutUser,
   updateAdminOrderStatus,
   upsertAdminProduct,
+  upsertCollectionHeroConfig,
   type AdminOrderRecord,
   type AdminProduct,
   type AuthUser,
@@ -62,9 +72,10 @@ interface AdminPageProps {
   onToggleTheme: () => void;
   onNavigateStore: () => void;
   onProductsUpdated: () => void;
+  onCollectionHeroUpdated?: (config: CollectionHeroConfig) => void;
 }
 
-type AdminTab = 'orders' | 'products';
+type AdminTab = 'orders' | 'products' | 'collection';
 
 const CATALOG_IMAGE_PRESETS = [
   { label: 'Ivory Pleated', path: '/assets/catalog/ivory-pleated.webp' },
@@ -134,6 +145,7 @@ export function AdminPage({
   onToggleTheme,
   onNavigateStore,
   onProductsUpdated,
+  onCollectionHeroUpdated,
 }: AdminPageProps) {
   const isRtl = lang === 'ar';
   const isDark = theme === 'dark';
@@ -158,6 +170,13 @@ export function AdminPage({
 
   const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
   const [savingProduct, setSavingProduct] = useState(false);
+  const [uploadingProductImage, setUploadingProductImage] = useState(false);
+
+  const [collectionHero, setCollectionHero] = useState<CollectionHeroConfig>(() =>
+    readLocalCollectionHero()
+  );
+  const [savingHero, setSavingHero] = useState(false);
+  const [uploadingHeroImage, setUploadingHeroImage] = useState(false);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -169,12 +188,14 @@ export function AdminPage({
     setLoadingData(true);
     setDataError('');
     try {
-      const [ordRows, prodRows] = await Promise.all([
+      const [ordRows, prodRows, heroRow] = await Promise.all([
         fetchAdminOrders(),
         fetchAdminProducts(),
+        fetchCollectionHeroConfig(),
       ]);
       setOrders(ordRows);
       setProducts(prodRows);
+      setCollectionHero(heroRow);
     } catch (err) {
       setDataError(
         err instanceof Error
@@ -309,6 +330,105 @@ export function AdminPage({
       showToast(lang === 'ar' ? 'تم حذف المنتج' : 'Product deleted');
     } catch (err) {
       setDataError(err instanceof Error ? err.message : 'Failed to delete product');
+    }
+  };
+
+  const handleProductImageUpload = async (file: File | null) => {
+    if (!file) return;
+    setUploadingProductImage(true);
+    setDataError('');
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, {
+        maxDimension: 1200,
+        quality: 0.84,
+      });
+      setEditingProduct((p) => (p ? { ...p, image: dataUrl } : p));
+      showToast(lang === 'ar' ? 'تم تجهيز صورة المنتج' : 'Product image ready');
+    } catch (err) {
+      setDataError(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+          ? 'تعذر قراءة ملف الصورة.'
+          : 'Failed to process image file.'
+      );
+    } finally {
+      setUploadingProductImage(false);
+    }
+  };
+
+  const handleHeroImageUpload = async (file: File | null) => {
+    if (!file) return;
+    setUploadingHeroImage(true);
+    setDataError('');
+    try {
+      const dataUrl = await compressImageFileToDataUrl(file, {
+        maxDimension: 1600,
+        quality: 0.85,
+      });
+      setCollectionHero((prev) => ({ ...prev, image: dataUrl }));
+      showToast(lang === 'ar' ? 'تم تجهيز صورة المجموعة' : 'Collection image ready');
+    } catch (err) {
+      setDataError(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+          ? 'تعذر قراءة ملف الصورة.'
+          : 'Failed to process image file.'
+      );
+    } finally {
+      setUploadingHeroImage(false);
+    }
+  };
+
+  const handleSaveCollectionHero = async (e: FormEvent) => {
+    e.preventDefault();
+    setSavingHero(true);
+    setDataError('');
+    try {
+      const saved = await upsertCollectionHeroConfig(collectionHero);
+      setCollectionHero(saved);
+      onCollectionHeroUpdated?.(saved);
+      showToast(
+        lang === 'ar'
+          ? 'تم حفظ صورة ونصوص المجموعة بنجاح'
+          : 'Collection banner image & copy saved'
+      );
+    } catch (err) {
+      setDataError(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+          ? 'تعذر حفظ إعدادات المجموعة.'
+          : 'Failed to save collection banner.'
+      );
+    } finally {
+      setSavingHero(false);
+    }
+  };
+
+  const handleResetCollectionHero = async () => {
+    setSavingHero(true);
+    setDataError('');
+    try {
+      const saved = await upsertCollectionHeroConfig(DEFAULT_COLLECTION_HERO);
+      setCollectionHero(saved);
+      onCollectionHeroUpdated?.(saved);
+      showToast(
+        lang === 'ar'
+          ? 'تمت استعادة صورة ونصوص المجموعة الافتراضية'
+          : 'Restored default collection banner'
+      );
+    } catch (err) {
+      setDataError(
+        err instanceof Error
+          ? err.message
+          : lang === 'ar'
+          ? 'تعذر استعادة الإعدادات الافتراضية.'
+          : 'Failed to reset collection banner.'
+      );
+    } finally {
+      setSavingHero(false);
     }
   };
 
@@ -665,6 +785,21 @@ export function AdminPage({
                   {lang === 'ar' ? 'المنتجات' : 'Products'} ({products.length})
                 </span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setTab('collection')}
+                className={`inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-medium transition-colors ${
+                  tab === 'collection'
+                    ? 'bg-[#1E1B18] dark:bg-[#F2EFEA] text-[#F8F6F3] dark:text-[#111316]'
+                    : 'bg-white dark:bg-[#171B20] text-[#3D3833] dark:text-[#CFC9C0] hover:bg-[#EFECE7] dark:hover:bg-[#22272E]'
+                }`}
+              >
+                <ImageIcon className="h-4 w-4" />
+                <span>
+                  {lang === 'ar' ? 'صورة ونصوص المجموعة' : 'Collection Banner'}
+                </span>
+              </button>
             </div>
 
             {/* ORDERS TAB */}
@@ -925,6 +1060,292 @@ export function AdminPage({
                 </div>
               </div>
             )}
+
+            {/* COLLECTION BANNER TAB */}
+            {tab === 'collection' && (
+              <form onSubmit={handleSaveCollectionHero} className="space-y-6">
+                {/* Live Collection Hero Preview */}
+                <div className="rounded-[26px] border border-[#1E1B18]/10 dark:border-white/10 bg-white dark:bg-[#15181D] p-4 sm:p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h2 className="font-editorial text-2xl">
+                        {lang === 'ar' ? 'معاينة قسم المجموعة' : 'Collection Banner Preview'}
+                      </h2>
+                      <p className="text-xs text-[#6B655E] dark:text-[#9C968E] mt-0.5">
+                        {lang === 'ar'
+                          ? `يظهر زر "${t.heroCta}" ثابتاً بنفس تصميم المتجر ولا يمكن تغييره.`
+                          : `The "${t.heroCta}" button stays fixed and keeps the exact storefront layout.`}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="relative overflow-hidden rounded-[22px] bg-[#0B1117] h-[260px] sm:h-[320px]">
+                    <ResilientImage
+                      src={collectionHero.image}
+                      alt={collectionHero.title[lang]}
+                      fallbackTitle={collectionHero.title[lang]}
+                      className={`h-full w-full object-cover object-center ${
+                        isRtl && collectionHero.image === HERO_IMAGE ? '-scale-x-100' : ''
+                      }`}
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0A0F14]/75 via-[#0A0F14]/20 to-transparent"
+                    />
+                    <div className="relative z-10 flex h-full flex-col items-start justify-end p-6 sm:p-9 text-start text-white max-w-[460px]">
+                      <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-[#CFE2EC]">
+                        {collectionHero.kicker[lang] || DEFAULT_COLLECTION_HERO.kicker[lang]}
+                      </p>
+                      <h3 className="font-editorial mt-1.5 text-3xl sm:text-5xl font-normal leading-none">
+                        {collectionHero.title[lang] || DEFAULT_COLLECTION_HERO.title[lang]}
+                      </h3>
+                      <p className="mt-2.5 text-xs sm:text-sm text-white/85 leading-relaxed line-clamp-2">
+                        {collectionHero.subtitle[lang] || DEFAULT_COLLECTION_HERO.subtitle[lang]}
+                      </p>
+                      <span className="mt-4 inline-flex h-9 items-center justify-center rounded-full bg-[#1C1917] px-6 text-xs font-medium text-[#F5F2ED]">
+                        {t.heroCta}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Image Upload & URL Controls */}
+                <div className="rounded-[26px] border border-[#1E1B18]/10 dark:border-white/10 bg-white dark:bg-[#15181D] p-5 sm:p-7 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold">
+                        {lang === 'ar' ? 'صورة المجموعة' : 'Collection Image'}
+                      </h3>
+                      <p className="text-xs text-[#6B655E] dark:text-[#9C968E] mt-0.5">
+                        {lang === 'ar'
+                          ? 'ارفع صورة من جهازك أو أضف رابطاً مباشراً أو اختر من الصور الجاهزة.'
+                          : 'Upload an image from your device, paste a URL, or choose a preset.'}
+                      </p>
+                    </div>
+
+                    <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full bg-[#1E1B18] dark:bg-[#F2EFEA] px-5 text-xs font-medium text-[#F8F6F3] dark:text-[#111316] hover:opacity-90 transition-opacity shrink-0">
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>
+                        {uploadingHeroImage
+                          ? lang === 'ar'
+                            ? 'جاري التحميل...'
+                            : 'Uploading...'
+                          : lang === 'ar'
+                          ? 'رفع صورة من الجهاز'
+                          : 'Upload Image'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        disabled={uploadingHeroImage}
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] ?? null;
+                          void handleHeroImageUpload(file);
+                          e.target.value = '';
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium mb-1">
+                      {lang === 'ar' ? 'رابط صورة المجموعة' : 'Collection Image URL'}
+                    </label>
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={collectionHero.image}
+                      onChange={(e) =>
+                        setCollectionHero((prev) => ({ ...prev, image: e.target.value }))
+                      }
+                      className="h-10 w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-[#F8F6F3] dark:bg-[#1B1F25] px-3.5 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <span className="block text-xs font-medium mb-1.5">
+                      {lang === 'ar' ? 'صور جاهزة سريعة' : 'Quick Presets'}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {CATALOG_IMAGE_PRESETS.map((preset) => (
+                        <button
+                          key={preset.path}
+                          type="button"
+                          onClick={() =>
+                            setCollectionHero((prev) => ({ ...prev, image: preset.path }))
+                          }
+                          className={`h-8 rounded-full px-3 text-[11px] font-medium transition-colors ${
+                            collectionHero.image === preset.path
+                              ? 'bg-[#1E1B18] dark:bg-[#F2EFEA] text-[#F8F6F3] dark:text-[#111316]'
+                              : 'bg-[#F8F6F3] dark:bg-[#1B1F25] border border-[#1E1B18]/12 dark:border-white/12'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bilingual Arabic & English Copy Controls */}
+                <div className="rounded-[26px] border border-[#1E1B18]/10 dark:border-white/10 bg-white dark:bg-[#15181D] p-5 sm:p-7 space-y-5">
+                  <div>
+                    <h3 className="text-sm font-semibold">
+                      {lang === 'ar'
+                        ? 'نصوص المجموعة (عربي وإنجليزي)'
+                        : 'Collection Copy (Arabic & English)'}
+                    </h3>
+                    <p className="text-xs text-[#6B655E] dark:text-[#9C968E] mt-0.5">
+                      {lang === 'ar'
+                        ? 'عدّل العنوان الفرعي، عنوان المجموعة، والوصف مع الحفاظ على زر "استكشف الآن / Explore" كما هو.'
+                        : 'Edit the kicker, main title, and subtitle in both languages while keeping "Explore / استكشف الآن" fixed.'}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-medium mb-1">
+                        {lang === 'ar' ? 'السطر العلوي (عربي)' : 'Kicker Line (Arabic)'}
+                      </label>
+                      <input
+                        type="text"
+                        dir="rtl"
+                        value={collectionHero.kicker.ar}
+                        onChange={(e) =>
+                          setCollectionHero((prev) => ({
+                            ...prev,
+                            kicker: { ...prev.kicker, ar: e.target.value },
+                          }))
+                        }
+                        className="h-10 w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-[#F8F6F3] dark:bg-[#1B1F25] px-3.5 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium mb-1">
+                        {lang === 'ar' ? 'السطر العلوي (إنجليزي)' : 'Kicker Line (English)'}
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={collectionHero.kicker.en}
+                        onChange={(e) =>
+                          setCollectionHero((prev) => ({
+                            ...prev,
+                            kicker: { ...prev.kicker, en: e.target.value },
+                          }))
+                        }
+                        className="h-10 w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-[#F8F6F3] dark:bg-[#1B1F25] px-3.5 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium mb-1">
+                        {lang === 'ar' ? 'عنوان المجموعة (عربي)' : 'Collection Title (Arabic)'}
+                      </label>
+                      <input
+                        type="text"
+                        dir="rtl"
+                        value={collectionHero.title.ar}
+                        onChange={(e) =>
+                          setCollectionHero((prev) => ({
+                            ...prev,
+                            title: { ...prev.title, ar: e.target.value },
+                          }))
+                        }
+                        className="h-10 w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-[#F8F6F3] dark:bg-[#1B1F25] px-3.5 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium mb-1">
+                        {lang === 'ar' ? 'عنوان المجموعة (إنجليزي)' : 'Collection Title (English)'}
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={collectionHero.title.en}
+                        onChange={(e) =>
+                          setCollectionHero((prev) => ({
+                            ...prev,
+                            title: { ...prev.title, en: e.target.value },
+                          }))
+                        }
+                        className="h-10 w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-[#F8F6F3] dark:bg-[#1B1F25] px-3.5 text-sm"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium mb-1">
+                        {lang === 'ar' ? 'وصف المجموعة (عربي)' : 'Description (Arabic)'}
+                      </label>
+                      <textarea
+                        rows={3}
+                        dir="rtl"
+                        value={collectionHero.subtitle.ar}
+                        onChange={(e) =>
+                          setCollectionHero((prev) => ({
+                            ...prev,
+                            subtitle: { ...prev.subtitle, ar: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-[#F8F6F3] dark:bg-[#1B1F25] px-3.5 py-2.5 text-sm resize-none"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium mb-1">
+                        {lang === 'ar' ? 'وصف المجموعة (إنجليزي)' : 'Description (English)'}
+                      </label>
+                      <textarea
+                        rows={3}
+                        dir="ltr"
+                        value={collectionHero.subtitle.en}
+                        onChange={(e) =>
+                          setCollectionHero((prev) => ({
+                            ...prev,
+                            subtitle: { ...prev.subtitle, en: e.target.value },
+                          }))
+                        }
+                        className="w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-[#F8F6F3] dark:bg-[#1B1F25] px-3.5 py-2.5 text-sm resize-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1E1B18]/10 dark:border-white/10 pt-4">
+                    <button
+                      type="button"
+                      disabled={savingHero}
+                      onClick={() => void handleResetCollectionHero()}
+                      className="inline-flex h-10 items-center gap-2 rounded-full border border-[#1E1B18]/14 dark:border-white/14 px-5 text-xs font-medium hover:bg-[#EFECE7] dark:hover:bg-[#22272E] transition-colors disabled:opacity-50"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>
+                        {lang === 'ar' ? 'استعادة الافتراضي' : 'Reset to Default'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="submit"
+                      disabled={savingHero}
+                      className="inline-flex h-10 items-center gap-2 rounded-full bg-[#1E1B18] dark:bg-[#F2EFEA] px-6 text-xs font-medium text-[#F8F6F3] dark:text-[#111316] hover:opacity-90 transition-opacity disabled:opacity-60"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                      <span>
+                        {savingHero
+                          ? lang === 'ar'
+                            ? 'جاري الحفظ...'
+                            : 'Saving...'
+                          : lang === 'ar'
+                          ? 'حفظ صورة ونصوص المجموعة'
+                          : 'Save Collection Banner'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
           </div>
         )}
       </main>
@@ -1115,17 +1536,48 @@ export function AdminPage({
 
               <div>
                 <label className="block text-xs font-medium mb-1">
-                  {lang === 'ar' ? 'رابط الصورة' : 'Image URL'}
+                  {lang === 'ar' ? 'صورة المنتج (رابط أو رفع من الجهاز)' : 'Product Image (URL or Upload)'}
                 </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={editingProduct.image}
-                  onChange={(e) =>
-                    setEditingProduct((p) => (p ? { ...p, image: e.target.value } : p))
-                  }
-                  className="h-10 w-full rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-white dark:bg-[#1B1F25] px-3.5 text-sm"
-                />
+                <div className="flex items-center gap-2">
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-[12px] border border-[#1E1B18]/12 dark:border-white/12 bg-[#EFECE7] dark:bg-[#1B1F25]">
+                    <ResilientImage
+                      src={editingProduct.image}
+                      alt={editingProduct.name[lang] || editingProduct.name.en}
+                      fallbackTitle={editingProduct.name[lang]}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={editingProduct.image}
+                    onChange={(e) =>
+                      setEditingProduct((p) => (p ? { ...p, image: e.target.value } : p))
+                    }
+                    className="h-10 min-w-0 flex-1 rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-white dark:bg-[#1B1F25] px-3.5 text-sm"
+                  />
+                  <label className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-[14px] border border-[#1E1B18]/14 dark:border-white/14 bg-[#EFECE7] dark:bg-white/10 px-3 text-xs font-medium hover:bg-[#E4DFD7] dark:hover:bg-white/18 transition-colors">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>
+                      {uploadingProductImage
+                        ? '...'
+                        : lang === 'ar'
+                        ? 'رفع'
+                        : 'Upload'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={uploadingProductImage}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] ?? null;
+                        void handleProductImageUpload(file);
+                        e.target.value = '';
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                </div>
               </div>
             </div>
 

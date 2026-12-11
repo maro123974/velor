@@ -405,3 +405,33 @@ drop policy if exists "Admin can delete product reviews" on public.product_revie
 create policy "Admin can delete product reviews"
   on public.product_reviews for delete
   using (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'));
+
+-- 5. Site settings table (e.g. Collection Hero banner image & bilingual copy)
+create table if not exists public.site_settings (
+  id text primary key,
+  value jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.site_settings enable row level security;
+
+drop policy if exists "Public can read site settings" on public.site_settings;
+create policy "Public can read site settings"
+  on public.site_settings for select
+  using (true);
+
+drop policy if exists "Admin can insert site settings" on public.site_settings;
+create policy "Admin can insert site settings"
+  on public.site_settings for insert
+  with check (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'));
+
+drop policy if exists "Admin can update site settings" on public.site_settings;
+create policy "Admin can update site settings"
+  on public.site_settings for update
+  using (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'))
+  with check (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'));
+
+drop policy if exists "Admin can delete site settings" on public.site_settings;
+create policy "Admin can delete site settings"
+  on public.site_settings for delete
+  using (lower(coalesce(auth.jwt() ->> 'email', '')) in ('momenshohdyx1@gmail.com', 'aliamr5886@gmail.com'));
